@@ -54,7 +54,12 @@ import urllib.request
 from pathlib import Path
 
 SRS_MAGIC = b"SRS\x01"
-ROUTING_FILES = ("whitelist.json", "global.json", "blacklist.json")
+ROUTING_FILES = (
+    "whitelist.json",
+    "whitelist_noad.json",
+    "global.json",
+    "blacklist.json",
+)
 DNS_FILES = ("dns_v2ray_normal.json", "dns_singbox_normal.json",
              "tun_singbox_dns.json")
 EXTRA_V2RAYN_FILES = ("v2ray.json", "sing_box.json", "simple_dns.json")

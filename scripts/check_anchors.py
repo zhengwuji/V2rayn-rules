@@ -52,7 +52,12 @@ from common_xray import (  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
-ROUTING_FILES = ("whitelist.json", "global.json", "blacklist.json")
+ROUTING_FILES = (
+    "whitelist.json",
+    "whitelist_noad.json",
+    "global.json",
+    "blacklist.json",
+)
 
 LOG_RE = re.compile(r"accepted (?:tcp|udp):(\S+?):(\d+) \[(direct|proxy|block)\]")
 
@@ -236,7 +241,7 @@ def main() -> int:
     parser.add_argument("--asset-dir", default=None,
                         help="geo dat 目录（默认 <repo>/publish）")
     parser.add_argument("--routing", default="whitelist",
-                        choices=["whitelist", "global", "blacklist"])
+                        choices=["whitelist", "whitelist_noad", "global", "blacklist"])
     parser.add_argument("--anchors", default=None,
                         help="锚点文件（默认 <repo>/tests/anchors.json）")
     parser.add_argument("--work-dir", default=None,

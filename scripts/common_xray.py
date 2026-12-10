@@ -15,7 +15,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-ROUTING_FILES = ("whitelist.json", "global.json", "blacklist.json")
+ROUTING_FILES = (
+    "whitelist.json",
+    "whitelist_noad.json",
+    "global.json",
+    "blacklist.json",
+)
 
 
 def load_json(path: Path):

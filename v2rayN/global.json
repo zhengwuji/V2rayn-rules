@@ -2,9 +2,10 @@
   {
     "outboundTag": "block",
     "enabled": true,
-    "remarks": "广告拦截",
+    "remarks": "广告与遥测拦截",
     "domain": [
-      "geosite:category-ads-all"
+      "geosite:category-ads-all",
+      "geosite:category-telemetry"
     ]
   },
   {
@@ -18,9 +19,32 @@
   {
     "outboundTag": "direct",
     "enabled": true,
+    "remarks": "组网与内网后缀直连",
+    "domain": [
+      "domain:ts.net",
+      "domain:local",
+      "domain:lan",
+      "domain:home.arpa",
+      "domain:localdomain",
+      "domain:internal",
+      "domain:intranet"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
     "remarks": "局域网IP直连",
     "ip": [
       "geoip:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "组网IP直连",
+    "ip": [
+      "100.64.0.0/10",
+      "fd7a:115c:a1e0::/48"
     ]
   },
   {

@@ -28,7 +28,12 @@ from check_category_counts import parse_geoip  # noqa: E402
 from crosscheck_upstream import Cover, parse_geosite  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-ROUTING_FILES = ("whitelist.json", "global.json", "blacklist.json")
+ROUTING_FILES = (
+    "whitelist.json",
+    "whitelist_noad.json",
+    "global.json",
+    "blacklist.json",
+)
 
 
 def is_ip(target: str) -> bool:

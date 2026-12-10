@@ -7,6 +7,12 @@
       "url": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/whitelist.json"
     },
     {
+      "domainStrategy": "IPOnDemand",
+      "finalOutboundTag": "proxy",
+      "remarks": "智能分流-无广告",
+      "url": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/whitelist_noad.json"
+    },
+    {
       "domainStrategy": "AsIs",
       "finalOutboundTag": "proxy",
       "remarks": "全局代理",
@@ -19,5 +25,5 @@
       "url": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/blacklist.json"
     }
   ],
-  "version": "Pro-v6"
+  "version": "Pro-v7"
 }

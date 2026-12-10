@@ -204,20 +204,44 @@ class TestBuildRoutingAndDNS(unittest.TestCase):
     def test_whitelist_bt_and_quic_order_and_blacklist_ai(self) -> None:
         direct = build_routing.read_custom(ROOT / "custom-direct.txt")
         proxy = build_routing.read_custom(ROOT / "custom-proxy.txt")
-        wl = build_routing.build_whitelist(direct, proxy)
+        wl = build_routing.build_whitelist(direct, proxy, include_ads=True)
+        wl_noad = build_routing.build_whitelist(direct, proxy, include_ads=False)
+        gl = build_routing.build_global()
         bl = build_routing.build_blacklist()
         build_routing.verify("whitelist.json", wl, direct, proxy)
+        build_routing.verify("whitelist_noad.json", wl_noad, direct, proxy)
+        build_routing.verify("global.json", gl, direct, proxy)
         build_routing.verify("blacklist.json", bl, direct, proxy)
 
         wl_remarks = [r["remarks"] for r in wl]
+        self.assertIn("广告与遥测拦截", wl_remarks)
         self.assertLess(wl_remarks.index("bittorrent直连"), wl_remarks.index("手动代理"))
         self.assertGreater(wl_remarks.index("阻断境外UDP443禁QUIC"), wl_remarks.index("国内域名直连"))
         self.assertLess(wl_remarks.index("阻断境外UDP443禁QUIC"), wl_remarks.index("境外域名代理"))
+        self.assertIn("组网与内网后缀直连", wl_remarks)
+        self.assertIn("组网IP直连", wl_remarks)
+        self.assertIn("系统更新直连", wl_remarks)
+        self.assertIn("游戏下载CDN直连", wl_remarks)
 
+        # 无广告预设不得含广告/遥测拦截，但须保留 BT、组网与更新/游戏 CDN 直连
+        noad_text = json.dumps(wl_noad, ensure_ascii=False)
+        self.assertNotIn("category-ads-all", noad_text)
+        self.assertNotIn("category-telemetry", noad_text)
+        self.assertIn("bittorrent", noad_text)
+        self.assertIn("100.64.0.0/10", noad_text)
+        self.assertIn("steamcontent.com", noad_text)
+
+        # 黑名单含 AI、开发服务、流媒体与组网直连
         api_rule = next(r for r in bl if r["remarks"] == "api.ip.sb代理")
         self.assertEqual(api_rule["domain"], ["full:api.ip.sb"])
         ai_rule = next(r for r in bl if r["remarks"] == "AI服务代理")
         self.assertEqual(ai_rule["domain"], ["geosite:category-ai-!cn"])
+        dev_rule = next(r for r in bl if r["remarks"] == "海外开发服务代理")
+        self.assertIn("geosite:github", dev_rule["domain"])
+        media_rule = next(r for r in bl if r["remarks"] == "海外流媒体与通讯代理")
+        self.assertIn("geosite:netflix", media_rule["domain"])
+        self.assertIn("100.64.0.0/10", json.dumps(bl))
+        self.assertIn("100.64.0.0/10", json.dumps(gl))
 
     def test_personal_layer_merges_cleanly(self) -> None:
         base_d = build_routing.load_layered_custom(ROOT / "custom-direct.txt", None)
@@ -293,16 +317,23 @@ class TestCrosscheckAndDiagnose(unittest.TestCase):
 
     def test_diagnose_routing_and_dns(self) -> None:
         res = diagnose.diagnose_targets(
-            ["longbridgehk.com", "ip.cn", "api.ip.sb", "223.5.5.5"], ROOT
+            ["longbridgehk.com", "ip.cn", "api.ip.sb", "223.5.5.5",
+             "steamcontent.com", "myhost.ts.net", "100.64.0.1", "pypi.org"],
+            ROOT,
         )
         by_t = {r["target"]: r for r in res}
         self.assertEqual(by_t["longbridgehk.com"]["routing"]["whitelist"]["outbound"], "direct")
+        self.assertEqual(by_t["longbridgehk.com"]["routing"]["whitelist_noad"]["outbound"], "direct")
         self.assertEqual(by_t["longbridgehk.com"]["dns"]["xray"]["server"], "223.5.5.5")
         self.assertEqual(by_t["longbridgehk.com"]["dns"]["singbox"]["server"], "local")
         self.assertEqual(by_t["ip.cn"]["routing"]["whitelist"]["outbound"], "proxy")
         self.assertEqual(by_t["ip.cn"]["dns"]["singbox"]["server"], "remote")
         self.assertEqual(by_t["api.ip.sb"]["routing"]["blacklist"]["outbound"], "proxy")
         self.assertEqual(by_t["223.5.5.5"]["routing"]["whitelist"]["outbound"], "direct")
+        self.assertEqual(by_t["steamcontent.com"]["routing"]["whitelist"]["outbound"], "direct")
+        self.assertEqual(by_t["myhost.ts.net"]["routing"]["global"]["outbound"], "direct")
+        self.assertEqual(by_t["100.64.0.1"]["routing"]["global"]["outbound"], "direct")
+        self.assertEqual(by_t["pypi.org"]["routing"]["blacklist"]["outbound"], "proxy")
 
         # UDP 443：手动直连国内域名放行，未收录境外域名被阻断
         udp_res = diagnose.diagnose_targets(

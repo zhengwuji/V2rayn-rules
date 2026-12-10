@@ -10,9 +10,10 @@
   {
     "outboundTag": "block",
     "enabled": true,
-    "remarks": "广告拦截",
+    "remarks": "广告与遥测拦截",
     "domain": [
-      "geosite:category-ads-all"
+      "geosite:category-ads-all",
+      "geosite:category-telemetry"
     ]
   },
   {
@@ -40,6 +41,37 @@
     ]
   },
   {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "海外开发服务代理",
+    "domain": [
+      "geosite:github",
+      "geosite:docker",
+      "geosite:npmjs"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "海外开发服务补充代理",
+    "domain": [
+      "domain:pypi.org",
+      "domain:files.pythonhosted.org"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "海外流媒体与通讯代理",
+    "domain": [
+      "geosite:netflix",
+      "geosite:disney",
+      "geosite:spotify",
+      "geosite:tiktok",
+      "geosite:telegram"
+    ]
+  },
+  {
     "outboundTag": "block",
     "enabled": true,
     "remarks": "阻断UDP443禁QUIC",
@@ -57,9 +89,32 @@
   {
     "outboundTag": "direct",
     "enabled": true,
+    "remarks": "组网IP直连",
+    "ip": [
+      "100.64.0.0/10",
+      "fd7a:115c:a1e0::/48"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
     "remarks": "局域网域名直连",
     "domain": [
       "geosite:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "组网与内网后缀直连",
+    "domain": [
+      "domain:ts.net",
+      "domain:local",
+      "domain:lan",
+      "domain:home.arpa",
+      "domain:localdomain",
+      "domain:internal",
+      "domain:intranet"
     ]
   },
   {

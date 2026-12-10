@@ -87,7 +87,12 @@ _VERSIONS = load_versions(ROOT)
 XRAY_VERSION = _VERSIONS["xray_version"]
 SINGBOX_VERSION = _VERSIONS["singbox_version"]
 
-ROUTING_FILES = ("whitelist.json", "global.json", "blacklist.json")
+ROUTING_FILES = (
+    "whitelist.json",
+    "whitelist_noad.json",
+    "global.json",
+    "blacklist.json",
+)
 SINGBOX_DNS_FILES = ("dns_singbox_normal.json", "tun_singbox_dns.json")
 
 

@@ -24,7 +24,8 @@
   "rules": [
     {
       "rule_set": [
-        "geosite-category-ads-all"
+        "geosite-category-ads-all",
+        "geosite-category-telemetry"
       ],
       "action": "predefined",
       "rcode": "NOERROR"
@@ -53,7 +54,29 @@
         "chinaplay.store",
         "letitfly.me",
         "galaxymacau.com",
-        "lebo.top"
+        "lebo.top",
+        "msftconnecttest.com",
+        "msftncsi.com",
+        "acfun.tv",
+        "element-plus.org",
+        "longbridgeapp.com",
+        "cnbetacdn.com",
+        "fir.im",
+        "123cha.com",
+        "dytt8.net",
+        "cn163.net",
+        "ixdzs.com",
+        "mpyit.com",
+        "steamcontent.com",
+        "steamserver.net",
+        "dl.steam.clngaa.com",
+        "st.dl.bscstorage.net",
+        "st.dl.eccdnx.com",
+        "st.dl.pinyuncloud.com",
+        "cm.steampowered.com",
+        "steamchina.com",
+        "epicgames-download1-1251447533.file.myqcloud.com",
+        "cdn1-epicgames-1251447533.file.myqcloud.com"
       ],
       "server": "local"
     },
@@ -62,7 +85,9 @@
         "geosite-cn",
         "geosite-tld-cn",
         "geosite-apple-cn",
-        "geosite-google-cn"
+        "geosite-google-cn",
+        "geosite-win-update",
+        "geosite-apple-update"
       ],
       "server": "local"
     }

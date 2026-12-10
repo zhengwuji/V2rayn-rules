@@ -34,6 +34,7 @@ jobs:
             "https://raw.githubusercontent.com/${{ github.repository }}/release/manifest.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/template.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/whitelist.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/whitelist_noad.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/global.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/blacklist.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/v2ray.json" \

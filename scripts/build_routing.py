@@ -110,6 +110,12 @@ TEMPLATE_ITEMS = [
         "finalOutboundTag": "proxy",
     },
     {
+        "remarks": "智能分流-无广告",
+        "file": "whitelist_noad.json",
+        "domainStrategy": "IPOnDemand",
+        "finalOutboundTag": "proxy",
+    },
+    {
         "remarks": "全局代理",
         "file": "global.json",
         "domainStrategy": "AsIs",
@@ -121,6 +127,64 @@ TEMPLATE_ITEMS = [
         "domainStrategy": "AsIs",
         "finalOutboundTag": "direct",
     },
+]
+
+# 虚拟局域网 / 内网组网补充直连（防止 Tailscale / ZeroTier / NAS / 内网后缀失联）
+# 与 geosite:private / geoip:private 分条书写，避免 sing-box 混用字段退化为 AND。
+LAN_EXTRA_DOMAINS = [
+    "domain:ts.net",
+    "domain:local",
+    "domain:lan",
+    "domain:home.arpa",
+    "domain:localdomain",
+    "domain:internal",
+    "domain:intranet",
+]
+LAN_EXTRA_IPS = [
+    "100.64.0.0/10",
+    "fd7a:115c:a1e0::/48",
+]
+
+# 广告与遥测隐私拦截分类（category-telemetry 已核实无正常业务域名误杀）
+ADS_AND_TELEMETRY_GEOSITE = [
+    "geosite:category-ads-all",
+    "geosite:category-telemetry",
+]
+
+# 系统更新与游戏下载 CDN 直连（只加速下载 CDN，游戏商店/账号/外服联机仍走代理）
+OS_UPDATE_DIRECT_GEOSITE = [
+    "geosite:win-update",
+    "geosite:apple-update",
+]
+GAME_CDN_DIRECT_DOMAINS = [
+    "domain:steamcontent.com",
+    "domain:steamserver.net",
+    "domain:dl.steam.clngaa.com",
+    "domain:st.dl.bscstorage.net",
+    "domain:st.dl.eccdnx.com",
+    "domain:st.dl.pinyuncloud.com",
+    "domain:cm.steampowered.com",
+    "domain:steamchina.com",
+    "domain:epicgames-download1-1251447533.file.myqcloud.com",
+    "domain:cdn1-epicgames-1251447533.file.myqcloud.com",
+]
+
+# 黑名单（仅代理被墙）补充：海外高频开发服务与流媒体/通讯
+BLACKLIST_DEV_GEOSITE = [
+    "geosite:github",
+    "geosite:docker",
+    "geosite:npmjs",
+]
+BLACKLIST_DEV_DOMAINS = [
+    "domain:pypi.org",
+    "domain:files.pythonhosted.org",
+]
+BLACKLIST_MEDIA_GEOSITE = [
+    "geosite:netflix",
+    "geosite:disney",
+    "geosite:spotify",
+    "geosite:tiktok",
+    "geosite:telegram",
 ]
 
 # 中国公共 DNS 的 IP 与域名：直连，写死在脚本里（不是手动规则，
@@ -264,6 +328,7 @@ DNS_XRAY_HOSTS = {
     "dns.google": "8.8.8.8",
     "dns.pub": "119.29.29.29",
     "geosite:category-ads-all": ["127.0.0.1", "::1"],
+    "geosite:category-telemetry": ["127.0.0.1", "::1"],
 }
 DNS_XRAY_REMOTE = [
     "https://1.1.1.1/dns-query",
@@ -275,6 +340,8 @@ DNS_XRAY_DOMESTIC_GEOSITE = [
     "geosite:tld-cn",
     "geosite:apple-cn",
     "geosite:google-cn",
+    "geosite:win-update",
+    "geosite:apple-update",
 ]
 
 # C4：v2rayN 简易 DNS 预设（v2rayN/simple_dns.json），供手动参考或导入。
@@ -315,6 +382,8 @@ DNS_SINGBOX_DOMESTIC_RULE_SETS = [
     "geosite-tld-cn",
     "geosite-apple-cn",
     "geosite-google-cn",
+    "geosite-win-update",
+    "geosite-apple-update",
 ]
 
 
@@ -377,18 +446,22 @@ def load_layered_custom(base_path: Path, personal_path: Path | None,
 
 
 def build_whitelist(direct: list[str], proxy: list[str],
-                    block: list[str] | None = None) -> list[dict]:
-    rules = [
-        rule("block", "广告拦截", domain=["geosite:category-ads-all"]),
-    ]
+                    block: list[str] | None = None,
+                    include_ads: bool = True) -> list[dict]:
+    rules: list[dict] = []
+    if include_ads:
+        rules.append(rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)))
     if block:
         rules.append(rule("block", "手动拦截", domain=list(block)))
     rules += [
         rule("direct", "bittorrent直连", protocol=["bittorrent"]),
         rule("direct", "局域网域名直连", domain=["geosite:private"]),
+        rule("direct", "组网与内网后缀直连", domain=list(LAN_EXTRA_DOMAINS)),
         rule("direct", "手动直连", domain=list(direct)),
         rule("proxy", "手动代理", domain=list(proxy)),
         rule("direct", "中国公共DNS直连", domain=list(CN_DNS_DOMAINS)),
+        rule("direct", "系统更新直连", domain=list(OS_UPDATE_DIRECT_GEOSITE)),
+        rule("direct", "游戏下载CDN直连", domain=list(GAME_CDN_DIRECT_DOMAINS)),
         rule("direct", "国内域名直连", domain=["geosite:cn"]),
         rule("direct", ".cn域名直连", domain=["geosite:tld-cn"]),
         rule("direct", "Apple/Google中国节点直连",
@@ -397,6 +470,7 @@ def build_whitelist(direct: list[str], proxy: list[str],
         rule("proxy", "境外域名代理",
              domain=["geosite:google", "geosite:geolocation-!cn"]),
         rule("direct", "局域网IP直连", ip=["geoip:private"]),
+        rule("direct", "组网IP直连", ip=list(LAN_EXTRA_IPS)),
         rule("direct", "中国公共DNS IP直连", ip=list(CN_DNS_IPS)),
         rule("direct", "国内IP直连（IPOnDemand：走到 IP 规则时才解析）", ip=["geoip:cn"]),
         rule("proxy", "其余全部代理", port="0-65535", network="tcp,udp"),
@@ -406,30 +480,24 @@ def build_whitelist(direct: list[str], proxy: list[str],
 
 def build_global(block: list[str] | None = None) -> list[dict]:
     rules = [
-        rule("block", "广告拦截", domain=["geosite:category-ads-all"]),
+        rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)),
     ]
     if block:
         rules.append(rule("block", "手动拦截", domain=list(block)))
     rules += [
         rule("direct", "局域网域名直连", domain=["geosite:private"]),
+        rule("direct", "组网与内网后缀直连", domain=list(LAN_EXTRA_DOMAINS)),
         rule("direct", "局域网IP直连", ip=["geoip:private"]),
+        rule("direct", "组网IP直连", ip=list(LAN_EXTRA_IPS)),
         rule("proxy", "其余全部代理", port="0-65535", network="tcp,udp"),
     ]
     return rules
 
 
 def build_blacklist(block: list[str] | None = None) -> list[dict]:
-    # 顺序按 v2rayN 官方黑名单 sample 原文（2dust/v2rayCustomRoutingList
-    # custom_routing_rules_blacklist），只在两处与原文不同：
-    #  - 第 2 条“广告拦截”为增强层，原文没有，保留；
-    #  - “手动拦截”插在广告拦截之后、局域网规则之前（与另两套一致）。
-    # Google 用 geosite:google（官方原文），google.com 走代理；
-    # 不要只写 googleapis.cn/gstatic.com，那会漏掉 google.com。
-    # 注意：将来若把 apple-cn/google-cn 的直连主张加进黑名单，
-    # 必须排在 geoip:google 代理之前，否则首条命中就被代理走了。
     rules = [
         rule("direct", "bittorrent直连", protocol=["bittorrent"]),
-        rule("block", "广告拦截", domain=["geosite:category-ads-all"]),
+        rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)),
     ]
     if block:
         rules.append(rule("block", "手动拦截", domain=list(block)))
@@ -437,9 +505,14 @@ def build_blacklist(block: list[str] | None = None) -> list[dict]:
         rule("proxy", "api.ip.sb代理", domain=["full:api.ip.sb"]),
         rule("proxy", "代理Google", domain=["geosite:google"]),
         rule("proxy", "AI服务代理", domain=["geosite:category-ai-!cn"]),
+        rule("proxy", "海外开发服务代理", domain=list(BLACKLIST_DEV_GEOSITE)),
+        rule("proxy", "海外开发服务补充代理", domain=list(BLACKLIST_DEV_DOMAINS)),
+        rule("proxy", "海外流媒体与通讯代理", domain=list(BLACKLIST_MEDIA_GEOSITE)),
         rule("block", "阻断UDP443禁QUIC", port="443", network="udp"),
         rule("direct", "局域网IP直连", ip=["geoip:private"]),
+        rule("direct", "组网IP直连", ip=list(LAN_EXTRA_IPS)),
         rule("direct", "局域网域名直连", domain=["geosite:private"]),
+        rule("direct", "组网与内网后缀直连", domain=list(LAN_EXTRA_DOMAINS)),
         rule("proxy", "境外公共DNS IP代理", ip=list(FOREIGN_DNS_IPS)),
         rule("proxy", "境外公共DNS域名代理", domain=list(FOREIGN_DNS_DOMAINS)),
         rule("proxy", "geoip IP代理", ip=[
@@ -481,12 +554,15 @@ def build_dns_v2ray(direct: list[str], proxy: list[str],
     if proxy:
         for addr in DNS_XRAY_REMOTE:
             servers.append({"address": addr, "domains": list(proxy)})
-    # 2. 手动直连域名走国内 DNS，排在 geolocation-!cn 之前且不加 expectIPs：
+    # 2. 手动直连与游戏下载 CDN 走国内 DNS，排在 geolocation-!cn 之前且不加 expectIPs：
     #    - 防止被手动翻为直连的境外分类域名（如 longbridgehk.com）先命中 geolocation-!cn；
-    #    - 防止港澳/Cloudflare 节点直连域名因非大陆 IP 被 expectIPs 过滤并触发回落。
-    if direct:
+    #    - 防止港澳/Cloudflare 节点直连域名或游戏下载 CDN 被 expectIPs 过滤回落。
+    direct_explicit = list(direct) + [
+        d for d in GAME_CDN_DIRECT_DOMAINS if d not in direct
+    ]
+    if direct_explicit:
         for addr in DNS_XRAY_DOMESTIC_ADDRS:
-            servers.append({"address": addr, "domains": list(direct)})
+            servers.append({"address": addr, "domains": direct_explicit})
     # 3. 境外域名走远程 DNS。
     for addr in DNS_XRAY_REMOTE:
         servers.append({
@@ -526,11 +602,18 @@ def build_dns_singbox(direct: list[str], proxy: list[str],
                       if e.startswith("geosite:")]
     direct_domains = [e[len("domain:"):] for e in direct
                       if e.startswith("domain:")]
+    for gcdn in GAME_CDN_DIRECT_DOMAINS:
+        dom = gcdn[len("domain:"):]
+        if dom not in direct_domains:
+            direct_domains.append(dom)
     direct_rulesets = ["geosite-" + e[len("geosite:"):] for e in direct
                        if e.startswith("geosite:")]
     rules: list[dict] = [
         {
-            "rule_set": ["geosite-category-ads-all"],
+            "rule_set": [
+                "geosite-category-ads-all",
+                "geosite-category-telemetry",
+            ],
             "action": "predefined",
             "rcode": "NOERROR",
         },
@@ -724,45 +807,55 @@ def verify(name: str, rules: list[dict], direct: list[str], proxy: list[str],
             raise ValueError(f"{name}: 手动拦截与 custom-block.txt 不一致")
         if block_rules[0].get("outboundTag") != "block":
             raise ValueError(f"{name}: 手动拦截的 outboundTag 不是 block")
-        # 手动拦截必须紧跟广告拦截、排在局域网规则之前。
+        # 手动拦截必须紧跟广告与遥测拦截（无广告预设则排首位）。
         remarks = [r["remarks"] for r in rules]
-        if remarks.index("手动拦截") != remarks.index("广告拦截") + 1:
-            raise ValueError(f"{name}: 手动拦截位置不对，应紧跟广告拦截")
+        expected_block_idx = (
+            remarks.index("广告与遥测拦截") + 1
+            if "广告与遥测拦截" in remarks else 0
+        )
+        if remarks.index("手动拦截") != expected_block_idx:
+            raise ValueError(f"{name}: 手动拦截位置不对")
     elif block_rules:
         raise ValueError(f"{name}: custom-block.txt 为空却有手动拦截规则")
     order = [r["remarks"] for r in rules]
     if block:
         order = [o for o in order if o != "手动拦截"]
-    if name == "whitelist.json":
+    if name in ("whitelist.json", "whitelist_noad.json"):
         manual_direct = next(
             r for r in rules if r["remarks"] == "手动直连")
         manual_proxy = next(
             r for r in rules if r["remarks"] == "手动代理")
         if manual_direct["domain"] != direct:
-            raise ValueError("whitelist.json: 手动直连与 custom-direct.txt 不一致")
+            raise ValueError(f"{name}: 手动直连与 custom-direct.txt 不一致")
         if manual_proxy["domain"] != proxy:
-            raise ValueError("whitelist.json: 手动代理与 custom-proxy.txt 不一致")
+            raise ValueError(f"{name}: 手动代理与 custom-proxy.txt 不一致")
         expected = [
-            "广告拦截", "bittorrent直连", "局域网域名直连",
+            "bittorrent直连", "局域网域名直连", "组网与内网后缀直连",
             "手动直连", "手动代理", "中国公共DNS直连",
+            "系统更新直连", "游戏下载CDN直连",
             "国内域名直连", ".cn域名直连", "Apple/Google中国节点直连",
             "阻断境外UDP443禁QUIC", "境外域名代理",
-            "局域网IP直连", "中国公共DNS IP直连",
+            "局域网IP直连", "组网IP直连", "中国公共DNS IP直连",
             "国内IP直连（IPOnDemand：走到 IP 规则时才解析）",
             "其余全部代理",
         ]
+        if name == "whitelist.json":
+            expected = ["广告与遥测拦截"] + expected
         if order != expected:
-            raise ValueError(f"whitelist.json: 规则顺序不对: {order}")
+            raise ValueError(f"{name}: 规则顺序不对: {order}")
     elif name == "global.json":
         expected = [
-            "广告拦截", "局域网域名直连", "局域网IP直连", "其余全部代理",
+            "广告与遥测拦截", "局域网域名直连", "组网与内网后缀直连",
+            "局域网IP直连", "组网IP直连", "其余全部代理",
         ]
         if order != expected:
             raise ValueError(f"global.json: 规则顺序不对: {order}")
     elif name == "blacklist.json":
         expected = [
-            "bittorrent直连", "广告拦截", "api.ip.sb代理", "代理Google",
-            "AI服务代理", "阻断UDP443禁QUIC", "局域网IP直连", "局域网域名直连",
+            "bittorrent直连", "广告与遥测拦截", "api.ip.sb代理", "代理Google",
+            "AI服务代理", "海外开发服务代理", "海外开发服务补充代理",
+            "海外流媒体与通讯代理", "阻断UDP443禁QUIC",
+            "局域网IP直连", "组网IP直连", "局域网域名直连", "组网与内网后缀直连",
             "境外公共DNS IP代理", "境外公共DNS域名代理", "geoip IP代理",
             "被墙域名代理", "其余全部直连",
         ]
@@ -936,7 +1029,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError(f"{label}冲突: {sorted(overlap)}")
 
     outputs = {
-        "whitelist.json": build_whitelist(direct, proxy, block),
+        "whitelist.json": build_whitelist(direct, proxy, block, include_ads=True),
+        "whitelist_noad.json": build_whitelist(direct, proxy, block, include_ads=False),
         "global.json": build_global(block),
         "blacklist.json": build_blacklist(block),
     }

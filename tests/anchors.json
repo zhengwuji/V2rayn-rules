@@ -71,10 +71,81 @@
       "note": "category-ads-all 里的真实域名：广告拦截是唯一判定，且连接必须被拒"
     },
     {
+      "domain": "adashx.ut.amap.com",
+      "expect": "block",
+      "note": "category-telemetry 遥测隐私拦截锚点：在 whitelist 中必须被拦截（在 whitelist_noad 中回落为直连）"
+    },
+    {
+      "domain": "windowsupdate.com",
+      "expect": "direct",
+      "note": "系统更新直连锚点（geosite:win-update），避免系统补丁走代理"
+    },
+    {
+      "domain": "appldnld.apple.com",
+      "expect": "direct",
+      "note": "系统更新直连锚点（geosite:apple-update），加速 macOS/iOS 更新下载"
+    },
+    {
+      "domain": "steamcontent.com",
+      "expect": "direct",
+      "note": "游戏下载 CDN 直连锚点：上游 geolocation-!cn 判代理，下载 CDN 须翻为直连"
+    },
+    {
+      "domain": "store.steampowered.com",
+      "expect": "proxy",
+      "note": "游戏商店与外服联机锚点：必须走代理，与游戏下载 CDN 直连分离"
+    },
+    {
+      "domain": "acfun.tv",
+      "expect": "direct",
+      "note": "交叉验证精选国内高频站直连锚点（custom-direct.txt）"
+    },
+    {
+      "domain": "msftconnecttest.com",
+      "expect": "direct",
+      "note": "Windows 连通性检测直连锚点（custom-direct.txt），防误报无 Internet 连接"
+    },
+    {
+      "domain": "myhost.ts.net",
+      "expect": "direct",
+      "note": "Tailscale 组网 MagicDNS 后缀直连锚点（组网与内网后缀直连）"
+    },
+    {
+      "domain": "100.64.0.1",
+      "expect": "direct",
+      "kind": "ip",
+      "note": "Tailscale / CGNAT 组网 IP 段直连锚点（100.64.0.0/10）"
+    },
+    {
       "domain": "bittorrent",
       "expect": "direct",
       "kind": "bittorrent",
       "note": "主力智能分流 BT 防泄露锚点：whitelist 中 bittorrent 协议必须直连且排在所有代理规则之前"
+    },
+    {
+      "domain": "adashx.ut.amap.com",
+      "expect": "direct",
+      "routing": "whitelist_noad",
+      "note": "智能分流-无广告预设锚点：移除广告与遥测拦截后，高德域名按 geosite:cn 走直连"
+    },
+    {
+      "domain": "baidu.com",
+      "expect": "direct",
+      "routing": "whitelist_noad",
+      "note": "智能分流-无广告预设国内直连锚点"
+    },
+    {
+      "domain": "google.com",
+      "expect": "proxy",
+      "routing": "whitelist_noad",
+      "note": "智能分流-无广告预设境外代理锚点"
+    },
+    {
+      "domain": "bittorrent",
+      "expect": "direct",
+      "kind": "bittorrent",
+      "routing": "whitelist_noad",
+      "note": "智能分流-无广告预设 BT 防泄露锚点"
     },
     {
       "domain": "vcbeat.top",
@@ -126,6 +197,31 @@
       "note": "黑名单 AI 服务判别锚点：gfw/greatfire 未收录，仅由 geosite:category-ai-!cn 判代理（已对照 geosite.dat 实测核实）"
     },
     {
+      "domain": "registry.npmjs.org",
+      "expect": "proxy",
+      "routing": "blacklist",
+      "note": "黑名单海外开发服务判别锚点：gfw 未收录，由 geosite:npmjs 判代理"
+    },
+    {
+      "domain": "pypi.org",
+      "expect": "proxy",
+      "routing": "blacklist",
+      "note": "黑名单 Python 包源代理判别锚点：gfw 未收录，由海外开发服务补充代理判代理"
+    },
+    {
+      "domain": "spotify.com",
+      "expect": "proxy",
+      "routing": "blacklist",
+      "note": "黑名单海外流媒体代理锚点（geosite:spotify）"
+    },
+    {
+      "domain": "100.64.0.1",
+      "expect": "direct",
+      "kind": "ip",
+      "routing": "blacklist",
+      "note": "黑名单 Tailscale / CGNAT 组网 IP 直连锚点"
+    },
+    {
       "domain": "example.org",
       "expect": "direct",
       "routing": "blacklist",
@@ -155,6 +251,19 @@
       "kind": "ip",
       "routing": "global",
       "note": "全局代理局域网 IP 锚点：geoip:private 必须直连"
+    },
+    {
+      "domain": "100.64.0.1",
+      "expect": "direct",
+      "kind": "ip",
+      "routing": "global",
+      "note": "全局代理 Tailscale / CGNAT 组网 IP 直连锚点"
+    },
+    {
+      "domain": "myhost.ts.net",
+      "expect": "direct",
+      "routing": "global",
+      "note": "全局代理组网后缀直连锚点"
     }
   ]
 }

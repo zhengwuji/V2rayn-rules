@@ -44,3 +44,24 @@ domain:letitfly.me
 domain:galaxymacau.com
 # v2fly-geolocation-cn 缺口采纳（2026-12-09）
 domain:lebo.top
+# 交叉验证精选高频国内站与系统连通性检测（2026-12-10）
+# Windows 网络连通性检测（直连防止任务栏误报无 Internet 连接）
+domain:msftconnecttest.com
+domain:msftncsi.com
+# AcFun 弹幕视频网
+domain:acfun.tv
+# Vue 3 Element Plus 官方文档
+domain:element-plus.org
+# 长桥 App（配套 longbridgehk.com）
+domain:longbridgeapp.com
+# cnBeta 静态资源 CDN
+domain:cnbetacdn.com
+# 国内 App 内测分发平台
+domain:fir.im
+# 国内综合工具查询网
+domain:123cha.com
+# 国内常见影音/电子书/软件站点
+domain:dytt8.net
+domain:cn163.net
+domain:ixdzs.com
+domain:mpyit.com

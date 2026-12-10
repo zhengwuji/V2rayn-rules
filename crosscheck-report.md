@@ -11,12 +11,12 @@ geosite.dat SHA256：`45dd317a68e7195705f2321afa1837aafcd97ce90bad0eab12474927f1
 | 来源 | 解析域名数 | 净缺口数 |
 |---|---:|---:|
 | v2fly-geolocation-cn | 1759 | 21 |
-| felixonmars-accelerated-domains | 108032 | 25 |
-| acl4ssr-chinadomain | 617 | 81 |
+| felixonmars-accelerated-domains | 108032 | 22 |
+| acl4ssr-chinadomain | 617 | 72 |
 
-三表合计缺口（去重）：**127** 个。
-（已自动排除：手动直连覆盖 7 个、`apple-cn`/`google-cn` 覆盖 0 个、忽略清单过滤 0 个。）
-按出现在几张表里分：0 个在三张表里都有，0 个在两张表里，127 个只在一张表里。
+三表合计缺口（去重）：**115** 个。
+（已自动排除：手动直连覆盖 19 个、`apple-cn`/`google-cn` 覆盖 0 个、忽略清单过滤 0 个。）
+按出现在几张表里分：0 个在三张表里都有，0 个在两张表里，115 个只在一张表里。
 
 ## 来源版本
 
@@ -34,10 +34,8 @@ API 查询与文件下载之间若上游刚好有新提交，记录的 SHA 可�
 
 | 域名 | 来源数 | 来源 |
 |---|---:|---|
-| 123cha.com | 1 | felixonmars-accelerated-domains |
 | 95081.com | 1 | felixonmars-accelerated-domains |
 | abercrombie.com | 1 | acl4ssr-chinadomain |
-| acfun.tv | 1 | acl4ssr-chinadomain |
 | airasia.com | 1 | felixonmars-accelerated-domains |
 | algocasts.io | 1 | acl4ssr-chinadomain |
 | awstme.top | 1 | v2fly-geolocation-cn |
@@ -48,18 +46,13 @@ API 查询与文件下载之间若上游刚好有新提交，记录的 SHA 可�
 | cdut.top | 1 | v2fly-geolocation-cn |
 | cloudxns.net | 1 | acl4ssr-chinadomain |
 | cm.steampowered.com | 1 | acl4ssr-chinadomain |
-| cn163.net | 1 | acl4ssr-chinadomain |
-| cnbetacdn.com | 1 | felixonmars-accelerated-domains |
 | codeloop.top | 1 | v2fly-geolocation-cn |
 | cydiabc.top | 1 | v2fly-geolocation-cn |
 | duanzhihu.com | 1 | felixonmars-accelerated-domains |
-| dytt8.net | 1 | acl4ssr-chinadomain |
 | edgemonix.top | 1 | v2fly-geolocation-cn |
-| element-plus.org | 1 | acl4ssr-chinadomain |
 | epicgames.com | 1 | acl4ssr-chinadomain |
 | epicgames.dev | 1 | acl4ssr-chinadomain |
 | fantasy.tv | 1 | acl4ssr-chinadomain |
-| fir.im | 1 | acl4ssr-chinadomain |
 | funmob.top | 1 | v2fly-geolocation-cn |
 | galstars.net | 1 | felixonmars-accelerated-domains |
 | geektool.top | 1 | v2fly-geolocation-cn |
@@ -71,19 +64,26 @@ API 查询与文件下载之间若上游刚好有新提交，记录的 SHA 可�
 | imacos.top | 1 | v2fly-geolocation-cn |
 | images-amazon.com | 1 | acl4ssr-chinadomain |
 | itiger.com | 1 | felixonmars-accelerated-domains |
-| ixdzs.com | 1 | acl4ssr-chinadomain |
 | koyso.com | 1 | acl4ssr-chinadomain |
 | lancdns.com | 1 | acl4ssr-chinadomain |
 | lemicp.com | 1 | acl4ssr-chinadomain |
 | letvlive.com | 1 | acl4ssr-chinadomain |
-| longbridgeapp.com | 1 | felixonmars-accelerated-domains |
 | lovart.ai | 1 | felixonmars-accelerated-domains |
 | moke.com | 1 | acl4ssr-chinadomain |
-| mpyit.com | 1 | acl4ssr-chinadomain |
-| msftconnecttest.com | 1 | acl4ssr-chinadomain |
-| msftncsi.com | 1 | acl4ssr-chinadomain |
 | mypikpak.com | 1 | felixonmars-accelerated-domains |
 | mypikpak.net | 1 | felixonmars-accelerated-domains |
+| mysinablog.com | 1 | felixonmars-accelerated-domains |
+| myunlu.com | 1 | acl4ssr-chinadomain |
+| naixi.net | 1 | felixonmars-accelerated-domains |
+| netbig.top | 1 | v2fly-geolocation-cn |
+| nikke-de.com | 1 | felixonmars-accelerated-domains |
+| nikke-en.com | 1 | felixonmars-accelerated-domains |
+| nikke-fr.com | 1 | felixonmars-accelerated-domains |
+| nikke-global.com | 1 | felixonmars-accelerated-domains |
+| nikke-jp.com | 1 | felixonmars-accelerated-domains |
+| nikke-kr.com | 1 | felixonmars-accelerated-domains |
+| nikke-sea.com | 1 | felixonmars-accelerated-domains |
+| nxog.top | 1 | v2fly-geolocation-cn |
 
 ## 手动规则覆盖检查
 
@@ -103,6 +103,18 @@ API 查询与文件下载之间若上游刚好有新提交，记录的 SHA 可�
 | domain:letitfly.me | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
 | domain:galaxymacau.com | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
 | domain:lebo.top | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:msftconnecttest.com | 域名条目 | 与上游相反 | 上游 geolocation-!cn 走代理，手动规则翻为直连 |
+| domain:msftncsi.com | 域名条目 | 与上游相反 | 上游 geolocation-!cn 走代理，手动规则翻为直连 |
+| domain:acfun.tv | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:element-plus.org | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:longbridgeapp.com | 域名条目 | 与上游相反 | 上游 geolocation-!cn 走代理，手动规则翻为直连 |
+| domain:cnbetacdn.com | 域名条目 | 与上游相反 | 上游 geolocation-!cn 走代理，手动规则翻为直连 |
+| domain:fir.im | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:123cha.com | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:dytt8.net | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:cn163.net | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:ixdzs.com | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
+| domain:mpyit.com | 域名条目 | 上游无收录 | 上游两边都没收录，手动规则是唯一判定 |
 | domain:ip.cn | 域名条目 | 与上游相反 | 上游 geosite:cn / tld-cn 走直连，手动规则翻为代理 |
 | geosite:meta | 分类条目 | 上游分类存在 |  |
 | geosite:binance | 分类条目 | 上游分类存在 |  |

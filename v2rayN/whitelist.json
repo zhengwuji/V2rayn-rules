@@ -2,9 +2,10 @@
   {
     "outboundTag": "block",
     "enabled": true,
-    "remarks": "广告拦截",
+    "remarks": "广告与遥测拦截",
     "domain": [
-      "geosite:category-ads-all"
+      "geosite:category-ads-all",
+      "geosite:category-telemetry"
     ]
   },
   {
@@ -26,6 +27,20 @@
   {
     "outboundTag": "direct",
     "enabled": true,
+    "remarks": "组网与内网后缀直连",
+    "domain": [
+      "domain:ts.net",
+      "domain:local",
+      "domain:lan",
+      "domain:home.arpa",
+      "domain:localdomain",
+      "domain:internal",
+      "domain:intranet"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
     "remarks": "手动直连",
     "domain": [
       "domain:taobao.com",
@@ -37,7 +52,19 @@
       "domain:chinaplay.store",
       "domain:letitfly.me",
       "domain:galaxymacau.com",
-      "domain:lebo.top"
+      "domain:lebo.top",
+      "domain:msftconnecttest.com",
+      "domain:msftncsi.com",
+      "domain:acfun.tv",
+      "domain:element-plus.org",
+      "domain:longbridgeapp.com",
+      "domain:cnbetacdn.com",
+      "domain:fir.im",
+      "domain:123cha.com",
+      "domain:dytt8.net",
+      "domain:cn163.net",
+      "domain:ixdzs.com",
+      "domain:mpyit.com"
     ]
   },
   {
@@ -60,6 +87,32 @@
       "domain:dot.pub",
       "domain:360.cn",
       "domain:onedns.net"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "系统更新直连",
+    "domain": [
+      "geosite:win-update",
+      "geosite:apple-update"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "游戏下载CDN直连",
+    "domain": [
+      "domain:steamcontent.com",
+      "domain:steamserver.net",
+      "domain:dl.steam.clngaa.com",
+      "domain:st.dl.bscstorage.net",
+      "domain:st.dl.eccdnx.com",
+      "domain:st.dl.pinyuncloud.com",
+      "domain:cm.steampowered.com",
+      "domain:steamchina.com",
+      "domain:epicgames-download1-1251447533.file.myqcloud.com",
+      "domain:cdn1-epicgames-1251447533.file.myqcloud.com"
     ]
   },
   {
@@ -109,6 +162,15 @@
     "remarks": "局域网IP直连",
     "ip": [
       "geoip:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "组网IP直连",
+    "ip": [
+      "100.64.0.0/10",
+      "fd7a:115c:a1e0::/48"
     ]
   },
   {

@@ -6,6 +6,10 @@
     "geosite:category-ads-all": [
       "127.0.0.1",
       "::1"
+    ],
+    "geosite:category-telemetry": [
+      "127.0.0.1",
+      "::1"
     ]
   },
   "servers": [
@@ -37,7 +41,29 @@
         "domain:chinaplay.store",
         "domain:letitfly.me",
         "domain:galaxymacau.com",
-        "domain:lebo.top"
+        "domain:lebo.top",
+        "domain:msftconnecttest.com",
+        "domain:msftncsi.com",
+        "domain:acfun.tv",
+        "domain:element-plus.org",
+        "domain:longbridgeapp.com",
+        "domain:cnbetacdn.com",
+        "domain:fir.im",
+        "domain:123cha.com",
+        "domain:dytt8.net",
+        "domain:cn163.net",
+        "domain:ixdzs.com",
+        "domain:mpyit.com",
+        "domain:steamcontent.com",
+        "domain:steamserver.net",
+        "domain:dl.steam.clngaa.com",
+        "domain:st.dl.bscstorage.net",
+        "domain:st.dl.eccdnx.com",
+        "domain:st.dl.pinyuncloud.com",
+        "domain:cm.steampowered.com",
+        "domain:steamchina.com",
+        "domain:epicgames-download1-1251447533.file.myqcloud.com",
+        "domain:cdn1-epicgames-1251447533.file.myqcloud.com"
       ]
     },
     {
@@ -52,7 +78,29 @@
         "domain:chinaplay.store",
         "domain:letitfly.me",
         "domain:galaxymacau.com",
-        "domain:lebo.top"
+        "domain:lebo.top",
+        "domain:msftconnecttest.com",
+        "domain:msftncsi.com",
+        "domain:acfun.tv",
+        "domain:element-plus.org",
+        "domain:longbridgeapp.com",
+        "domain:cnbetacdn.com",
+        "domain:fir.im",
+        "domain:123cha.com",
+        "domain:dytt8.net",
+        "domain:cn163.net",
+        "domain:ixdzs.com",
+        "domain:mpyit.com",
+        "domain:steamcontent.com",
+        "domain:steamserver.net",
+        "domain:dl.steam.clngaa.com",
+        "domain:st.dl.bscstorage.net",
+        "domain:st.dl.eccdnx.com",
+        "domain:st.dl.pinyuncloud.com",
+        "domain:cm.steampowered.com",
+        "domain:steamchina.com",
+        "domain:epicgames-download1-1251447533.file.myqcloud.com",
+        "domain:cdn1-epicgames-1251447533.file.myqcloud.com"
       ]
     },
     {
@@ -79,7 +127,9 @@
         "geosite:cn",
         "geosite:tld-cn",
         "geosite:apple-cn",
-        "geosite:google-cn"
+        "geosite:google-cn",
+        "geosite:win-update",
+        "geosite:apple-update"
       ],
       "expectIPs": [
         "geoip:cn"
@@ -92,7 +142,9 @@
         "geosite:cn",
         "geosite:tld-cn",
         "geosite:apple-cn",
-        "geosite:google-cn"
+        "geosite:google-cn",
+        "geosite:win-update",
+        "geosite:apple-update"
       ],
       "expectIPs": [
         "geoip:cn"

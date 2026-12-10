@@ -279,6 +279,7 @@ jobs:
         if: env.SKIP_PUBLISH != 'true'
         run: |
           python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing whitelist
+          python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing whitelist_noad
           python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing global
           python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing blacklist
         shell: bash
@@ -491,13 +492,13 @@ jobs:
       - name: Commit regenerated routing JSON if changed
         if: env.SKIP_PUBLISH != 'true'
         run: |
-          if git diff --quiet -- v2rayN/whitelist.json v2rayN/global.json v2rayN/blacklist.json v2rayN/template.json v2rayN/dns_v2ray_normal.json v2rayN/dns_singbox_normal.json v2rayN/tun_singbox_dns.json v2rayN/simple_dns.json crosscheck-report.md; then
+          if git diff --quiet -- v2rayN/whitelist.json v2rayN/whitelist_noad.json v2rayN/global.json v2rayN/blacklist.json v2rayN/template.json v2rayN/dns_v2ray_normal.json v2rayN/dns_singbox_normal.json v2rayN/tun_singbox_dns.json v2rayN/simple_dns.json crosscheck-report.md; then
             echo "路由 JSON 与交叉验证报告无变化，无需提交。"
             exit 0
           fi
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add v2rayN/whitelist.json v2rayN/global.json v2rayN/blacklist.json v2rayN/template.json v2rayN/dns_v2ray_normal.json v2rayN/dns_singbox_normal.json v2rayN/tun_singbox_dns.json v2rayN/simple_dns.json crosscheck-report.md
+          git add v2rayN/whitelist.json v2rayN/whitelist_noad.json v2rayN/global.json v2rayN/blacklist.json v2rayN/template.json v2rayN/dns_v2ray_normal.json v2rayN/dns_singbox_normal.json v2rayN/tun_singbox_dns.json v2rayN/simple_dns.json crosscheck-report.md
           git commit -m "[skip ci] chore: regenerate routing JSON, DNS templates and cross-check report"
           # 先直接推；main 在此期间被别人推过才走 fetch + rebase 重试。
           if ! git push origin HEAD:main; then
