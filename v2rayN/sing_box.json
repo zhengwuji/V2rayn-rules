@@ -1,0 +1,7 @@
+{
+  "domainDNSAddress": "223.5.5.5",
+  "domainStrategy4Freedom": null,
+  "normalDNS": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/dns_singbox_normal.json",
+  "tunDNS": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/tun_singbox_dns.json",
+  "useSystemHosts": false
+}

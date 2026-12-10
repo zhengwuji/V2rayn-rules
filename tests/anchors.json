@@ -1,0 +1,160 @@
+{
+  "anchors": [
+    {
+      "domain": "taobao.com",
+      "expect": "direct",
+      "note": "手动直连（custom-direct.txt 的 domain: 条目）"
+    },
+    {
+      "domain": "linuxdo.org",
+      "expect": "direct",
+      "note": "手动直连（custom-direct.txt 的 domain: 条目，上游 cn/!cn 均未收录）"
+    },
+    {
+      "domain": "miuirom.org",
+      "expect": "direct",
+      "note": "手动直连（custom-direct.txt 的 domain: 条目，上游 cn/!cn 均未收录）"
+    },
+    {
+      "domain": "chinaplay.store",
+      "expect": "direct",
+      "note": "手动直连判别锚点（custom-direct.txt，上游 geosite:cn / geolocation-!cn 均未收录）"
+    },
+    {
+      "domain": "letitfly.me",
+      "expect": "direct",
+      "note": "手动直连判别锚点（custom-direct.txt，上游 geosite:cn / geolocation-!cn 均未收录）"
+    },
+    {
+      "domain": "longbridgehk.com",
+      "expect": "direct",
+      "note": "手动直连翻转锚点：上游 geolocation-!cn 判代理，手动直连必须翻为直连且优先于 geolocation-!cn"
+    },
+    {
+      "domain": "ip.cn",
+      "expect": "proxy",
+      "note": "手动代理翻转锚点（custom-proxy.txt）：上游 geosite:cn 判直连，手动代理必须翻为代理"
+    },
+    {
+      "domain": "facebook.com",
+      "expect": "proxy",
+      "note": "手动代理 geosite:meta 的代表域名：dat 里 meta 分类的 Domain 型条目（已核实）"
+    },
+    {
+      "domain": "binance.com",
+      "expect": "proxy",
+      "note": "手动代理 geosite:binance 的代表域名：dat 里 binance 分类的 Domain 型条目（已核实）"
+    },
+    {
+      "domain": "adcdownload.apple.com",
+      "expect": "direct",
+      "note": "apple-cn 里的真实域名：dat 里 apple-cn 分类的 Full 型条目（已核实）"
+    },
+    {
+      "domain": "265.com",
+      "expect": "direct",
+      "note": "google-cn 里的真实域名：dat 里 google-cn 分类的 Full 型条目（已核实），不在广告分类里"
+    },
+    {
+      "domain": "baidu.com",
+      "expect": "direct",
+      "note": "geosite:cn 里的真实域名：dat 里 cn 分类的 Domain 型条目（已核实）"
+    },
+    {
+      "domain": "google.com",
+      "expect": "proxy",
+      "note": "geolocation-!cn 里的真实域名：dat 里 geolocation-!cn 分类的 Domain 型条目（已核实）"
+    },
+    {
+      "domain": "quantserve.com",
+      "expect": "block",
+      "note": "category-ads-all 里的真实域名：广告拦截是唯一判定，且连接必须被拒"
+    },
+    {
+      "domain": "bittorrent",
+      "expect": "direct",
+      "kind": "bittorrent",
+      "note": "主力智能分流 BT 防泄露锚点：whitelist 中 bittorrent 协议必须直连且排在所有代理规则之前"
+    },
+    {
+      "domain": "vcbeat.top",
+      "expect": "direct",
+      "note": "未收录国内 IP 域名：上游 geosite:cn / geolocation-!cn 均未收录；固定解析到中国 IP 123.56.130.31，应由 geoip:cn 走直连",
+      "resolve_to": "123.56.130.31"
+    },
+    {
+      "domain": "223.5.5.5",
+      "expect": "direct",
+      "kind": "ip",
+      "note": "35 个中国公共 DNS IP 之一（阿里），直连 IP 本身"
+    },
+    {
+      "domain": "114.114.114.114",
+      "expect": "direct",
+      "kind": "ip",
+      "note": "35 个中国公共 DNS IP 之一（114DNS），直连 IP 本身"
+    },
+    {
+      "domain": "abercrombie.com",
+      "expect": "proxy",
+      "note": "境外品牌域名：未被直连分类收录，@cn 证据不得把它翻为直连"
+    },
+    {
+      "domain": "bittorrent",
+      "expect": "direct",
+      "kind": "bittorrent",
+      "note": "黑名单协议锚点：blacklist 首条必须为 bittorrent 协议直连",
+      "routing": "blacklist"
+    },
+    {
+      "domain": "8.8.8.8",
+      "expect": "proxy",
+      "kind": "ip",
+      "note": "黑名单 google 硬编码 IP 锚点：8.8.8.8 在 geoip:google 里，黑名单应走代理",
+      "routing": "blacklist"
+    },
+    {
+      "domain": "youtube.com",
+      "expect": "proxy",
+      "routing": "blacklist",
+      "note": "被墙域名锚点：dat 里 gfw 分类的 Domain 型条目，黑名单应走代理"
+    },
+    {
+      "domain": "cursor.sh",
+      "expect": "proxy",
+      "routing": "blacklist",
+      "note": "黑名单 AI 服务判别锚点：gfw/greatfire 未收录，仅由 geosite:category-ai-!cn 判代理（已对照 geosite.dat 实测核实）"
+    },
+    {
+      "domain": "example.org",
+      "expect": "direct",
+      "routing": "blacklist",
+      "note": "未命中域名锚点：gfw / greatfire / category-ai-!cn / 广告分类均未收录，黑名单应落到兜底直连"
+    },
+    {
+      "domain": "google.com",
+      "expect": "proxy",
+      "routing": "blacklist",
+      "note": "黑名单 Google 域名锚点：google.com 在 geosite:google 里，黑名单应走代理"
+    },
+    {
+      "domain": "example.com",
+      "expect": "proxy",
+      "routing": "global",
+      "note": "普通域名锚点：广告分类与 private 分类均未收录，全局代理应落到兜底代理"
+    },
+    {
+      "domain": "quantserve.com",
+      "expect": "block",
+      "routing": "global",
+      "note": "全局代理广告拦截锚点：category-ads-all 域名在全局模式下也必须拦截"
+    },
+    {
+      "domain": "192.168.1.1",
+      "expect": "direct",
+      "kind": "ip",
+      "routing": "global",
+      "note": "全局代理局域网 IP 锚点：geoip:private 必须直连"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# rules/personal-direct.txt — 个人直连规则层（默认为空，不进入公开模板）
+#
+# 默认 `python3 scripts/build_routing.py` 只读取根目录公开通用规则
+# （custom-direct.txt / custom-proxy.txt / custom-block.txt），确保公开
+# 发布的 v2rayN/template.json 保持纯净通用。
+# 如需在本地叠加个人私域直连规则，可按 `domain:example.com` 或
+# `geosite:category` 格式添加到本文件，并使用 `--include-personal` 生成。

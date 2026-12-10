@@ -1,0 +1,18 @@
+# custom-proxy.txt — 手动代理规则（唯一源头）
+#
+# 维护方式：只改这个文件，不要在 v2rayN 界面里改。
+# 从仓库拉取路由模板会覆盖 v2rayN 里本地改的路由，
+# 仓库里的这个文件才是不会丢的源头。
+# 改完提交后，CI 运行 scripts/build_routing.py 重新生成
+# v2rayN/whitelist.json；生成结果与提交的文件不一致时构建失败。
+#
+# 格式：每行一条，domain: 前缀表示普通域名，geosite: 前缀表示
+# loyalsoldier 规则集里的分类。# 开头为注释。
+# 顺序即优先级：手动代理排在手动直连之后、境外代理之前。
+# ip.cn 走代理，用于经代理查看 VPS 出口 IP。
+# 注：个人私有条目请维护在 rules/personal-proxy.txt，公共模板保持纯净；
+# 本地可用 `python3 scripts/build_routing.py --include-personal` 叠加个人层。
+
+domain:ip.cn
+geosite:meta
+geosite:binance

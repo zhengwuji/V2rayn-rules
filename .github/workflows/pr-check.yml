@@ -1,0 +1,44 @@
+# PR 与推送快速干跑门禁：零大文件下载，秒级拦截脚本回归、格式错误与版本漂移。
+# Actions 全部 pin 到 commit SHA（与 build.yml / health.yml 保持一致）。
+name: pr-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "custom-*.txt"
+      - "rules/**"
+      - "scripts/**"
+      - "tests/**"
+      - "v2rayN/**"
+      - "versions.json"
+      - "sources.txt"
+      - "crosscheck-ignore.txt"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Validate JSON files
+        run: |
+          for f in v2rayN/*.json versions.json rules/complement-registry.json tests/anchors.json; do
+            python3 -m json.tool "$f" > /dev/null || exit 1
+            echo "OK $f"
+          done
+        shell: bash
+
+      - name: Check routing and DNS generation is up to date
+        run: python3 scripts/build_routing.py --check
+        shell: bash
+
+      - name: Run Python unit test suite
+        run: python3 -m unittest discover -s tests -v
+        shell: bash

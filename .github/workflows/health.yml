@@ -1,0 +1,100 @@
+# 每周健康检查：全部公开地址可达、全部 v2rayN JSON 合法、
+# 最新 Release 与 release 分支的 manifest 版本一致。
+# 只检查，不改文件；失败时在 Actions 里可见，不自动改仓库。
+# Actions 全部 pin 到 commit SHA（见下面 uses 行的 # vX.Y 注释），
+# 以后升级 Action 要手动换 SHA。
+name: health
+
+on:
+  schedule:
+    - cron: "0 2 * * 1" # 每周一北京时间 10:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Check JSON files are valid
+        run: |
+          for f in v2rayN/*.json; do python3 -m json.tool "$f" > /dev/null || exit 1; echo "OK $f"; done
+        shell: bash
+
+      - name: Check public URLs are reachable
+        run: |
+          for u in \
+            "https://github.com/${{ github.repository }}/releases/latest/download/geoip.dat" \
+            "https://github.com/${{ github.repository }}/releases/latest/download/geosite.dat" \
+            "https://github.com/${{ github.repository }}/releases/latest/download/manifest.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/release/manifest.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/template.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/whitelist.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/global.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/blacklist.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/v2ray.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/sing_box.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/dns_v2ray_normal.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/dns_singbox_normal.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/tun_singbox_dns.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/simple_dns.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/release/sing-box/rule-set-geoip/geoip-cn.srs" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/release/sing-box/rule-set-geosite/geosite-cn.srs" \
+          ; do
+            curl --fail --retry 3 -sSL -o /dev/null "$u" || { echo "FAIL $u"; exit 1; }
+            echo "OK $u"
+          done
+        shell: bash
+
+      - name: Check Release and release branch manifests agree
+        run: |
+          curl --fail --retry 3 -sSL "https://github.com/${{ github.repository }}/releases/latest/download/manifest.json" -o /tmp/release-manifest.json
+          curl --fail --retry 3 -sSL "https://raw.githubusercontent.com/${{ github.repository }}/release/manifest.json" -o /tmp/branch-manifest.json
+          python3 - <<'PYEOF'
+          import json
+          from pathlib import Path
+
+          release = json.loads(Path("/tmp/release-manifest.json").read_text(encoding="utf-8"))
+          branch = json.loads(Path("/tmp/branch-manifest.json").read_text(encoding="utf-8"))
+          for key in ("geoip_sha256", "geosite_sha256", "build_hash"):
+              if release[key] != branch.get(key):
+                  raise SystemExit(
+                      f"manifest 不一致: {key} Release {release[key]} / 分支 {branch.get(key)}")
+              print(f"manifest 一致: {key}={release[key]}")
+          print(f"Release built_at_utc={release.get('built_at_utc')}，"
+                f"分支 built_at_utc={branch.get('built_at_utc')}")
+          PYEOF
+        shell: bash
+
+      # O4 独立验证器：只读线上已发布产物（最新 Release 的 dat、
+      # release 分支的 SRS、Raw 的路由 JSON），自己解析 dat、自己裁决。
+      # 先下载 Xray 26.11.9（同 build.yml 的做法，.dgst 校验）再传
+      # --xray 做锚点抽查；下载失败时不降级跳过——health 失败就报警。
+      - name: Download Xray for anchor spot-check
+        run: |
+          mkdir -p ./tools
+          XRAY_VERSION=$(python3 -c "import json; print(json.load(open('versions.json'))['xray_version'])")
+          curl --fail --retry 3 -sSL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip" -o ./tools/Xray-linux-64.zip
+          curl --fail --retry 3 -sSL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip.dgst" -o ./tools/Xray-linux-64.zip.dgst
+          EXPECTED_XRAY_SHA256=$(grep '^SHA2-256=' ./tools/Xray-linux-64.zip.dgst | cut -d= -f2 | tr -d '[:space:]')
+          ACTUAL_XRAY_SHA256=$(sha256sum ./tools/Xray-linux-64.zip | awk '{print $1}')
+          if [ -z "$EXPECTED_XRAY_SHA256" ] || [ "$EXPECTED_XRAY_SHA256" != "$ACTUAL_XRAY_SHA256" ]; then
+            echo "Xray zip SHA256 不匹配：期望 $EXPECTED_XRAY_SHA256 / 实际 $ACTUAL_XRAY_SHA256"
+            exit 1
+          fi
+          echo "Xray zip SHA256 校验通过（.dgst）"
+          unzip -o ./tools/Xray-linux-64.zip xray -d ./tools
+          chmod +x ./tools/xray
+          ./tools/xray version | head -1
+        shell: bash
+
+      - name: Verify published release independently
+        run: |
+          python3 scripts/verify_release.py --repo "${{ github.repository }}" --xray ./tools/xray
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

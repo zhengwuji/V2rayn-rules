@@ -1,0 +1,71 @@
+{
+  "servers": [
+    {
+      "type": "https",
+      "tag": "remote",
+      "server": "1.1.1.1",
+      "server_port": 443,
+      "path": "/dns-query",
+      "headers": {
+        "Host": "cloudflare-dns.com"
+      },
+      "tls": {
+        "enabled": true,
+        "server_name": "cloudflare-dns.com"
+      },
+      "detour": "proxy"
+    },
+    {
+      "type": "udp",
+      "tag": "local",
+      "server": "223.5.5.5"
+    }
+  ],
+  "rules": [
+    {
+      "rule_set": [
+        "geosite-category-ads-all"
+      ],
+      "action": "predefined",
+      "rcode": "NOERROR"
+    },
+    {
+      "domain_suffix": [
+        "ip.cn"
+      ],
+      "server": "remote"
+    },
+    {
+      "rule_set": [
+        "geosite-meta",
+        "geosite-binance"
+      ],
+      "server": "remote"
+    },
+    {
+      "domain_suffix": [
+        "taobao.com",
+        "linuxdo.org",
+        "miuirom.org",
+        "chaipip.com",
+        "lizhi.io",
+        "longbridgehk.com",
+        "chinaplay.store",
+        "letitfly.me",
+        "galaxymacau.com",
+        "lebo.top"
+      ],
+      "server": "local"
+    },
+    {
+      "rule_set": [
+        "geosite-cn",
+        "geosite-tld-cn",
+        "geosite-apple-cn",
+        "geosite-google-cn"
+      ],
+      "server": "local"
+    }
+  ],
+  "final": "remote"
+}

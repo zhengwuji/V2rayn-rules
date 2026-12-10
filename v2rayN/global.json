@@ -1,0 +1,33 @@
+[
+  {
+    "outboundTag": "block",
+    "enabled": true,
+    "remarks": "广告拦截",
+    "domain": [
+      "geosite:category-ads-all"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "局域网域名直连",
+    "domain": [
+      "geosite:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "局域网IP直连",
+    "ip": [
+      "geoip:private"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "其余全部代理",
+    "port": "0-65535",
+    "network": "tcp,udp"
+  }
+]

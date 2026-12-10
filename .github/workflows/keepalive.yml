@@ -1,0 +1,43 @@
+# 每月保活：GitHub 会在仓库 60 天无活动后停用定时任务。
+# 本仓库的每日构建只在内容变化时才提交；若上游长期不变、
+# 又没人推代码，定时任务可能被停用。本工作流每月 1 号检查
+# main 分支最后一次提交时间，超过 45 天无提交就推一个空提交
+# （提交信息带 [skip ci]，不会触发构建），只为保持仓库活动；
+# 45 天内有提交就什么都不做。
+# Actions 全部 pin 到 commit SHA（见下面 uses 行的 # vX.Y 注释），
+# 以后升级 Action 要手动换 SHA。
+name: keepalive
+
+on:
+  schedule:
+    - cron: "0 3 1 * *" # 每月 1 号北京时间 11:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+
+      - name: Push an empty commit if inactive for 45 days
+        run: |
+          LAST_COMMIT_TS=$(git log -1 --format=%ct HEAD)
+          NOW_TS=$(date +%s)
+          AGE_DAYS=$(( (NOW_TS - LAST_COMMIT_TS) / 86400 ))
+          echo "最后一次提交距今 ${AGE_DAYS} 天"
+          if [ "$AGE_DAYS" -le 45 ]; then
+            echo "45 天内有提交，无需保活。"
+            exit 0
+          fi
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "[skip ci] chore: keep-alive"
+          git push origin HEAD:main
+          echo "已推空提交保活。"
+        shell: bash

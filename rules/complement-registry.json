@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "description": "C1/C2 路线 B 补集登记表：声明可经 scripts/merge_geosite.py 无损并入现有 geosite.dat 分类（cn / geolocation-!cn / category-ads-all）的补集源。严禁新建 geosite: 分类名。当前 complements 为空数组，主线默认透传原样上游 dat；登记具体补集后启用合并与 lost/unmapped 差额守卫。",
+  "allowed_targets": [
+    "cn",
+    "geolocation-!cn",
+    "category-ads-all"
+  ],
+  "complements": []
+}

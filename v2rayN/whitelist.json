@@ -1,0 +1,171 @@
+[
+  {
+    "outboundTag": "block",
+    "enabled": true,
+    "remarks": "广告拦截",
+    "domain": [
+      "geosite:category-ads-all"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "bittorrent直连",
+    "protocol": [
+      "bittorrent"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "局域网域名直连",
+    "domain": [
+      "geosite:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "手动直连",
+    "domain": [
+      "domain:taobao.com",
+      "domain:linuxdo.org",
+      "domain:miuirom.org",
+      "domain:chaipip.com",
+      "domain:lizhi.io",
+      "domain:longbridgehk.com",
+      "domain:chinaplay.store",
+      "domain:letitfly.me",
+      "domain:galaxymacau.com",
+      "domain:lebo.top"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "手动代理",
+    "domain": [
+      "domain:ip.cn",
+      "geosite:meta",
+      "geosite:binance"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "中国公共DNS直连",
+    "domain": [
+      "domain:alidns.com",
+      "domain:doh.pub",
+      "domain:dot.pub",
+      "domain:360.cn",
+      "domain:onedns.net"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "国内域名直连",
+    "domain": [
+      "geosite:cn"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": ".cn域名直连",
+    "domain": [
+      "geosite:tld-cn"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "Apple/Google中国节点直连",
+    "domain": [
+      "geosite:apple-cn",
+      "geosite:google-cn"
+    ]
+  },
+  {
+    "outboundTag": "block",
+    "enabled": true,
+    "remarks": "阻断境外UDP443禁QUIC",
+    "port": "443",
+    "network": "udp"
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "境外域名代理",
+    "domain": [
+      "geosite:google",
+      "geosite:geolocation-!cn"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "局域网IP直连",
+    "ip": [
+      "geoip:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "中国公共DNS IP直连",
+    "ip": [
+      "223.5.5.5",
+      "223.6.6.6",
+      "2400:3200::1",
+      "2400:3200:baba::1",
+      "119.29.29.29",
+      "1.12.12.12",
+      "120.53.53.53",
+      "2402:4e00::",
+      "2402:4e00:1::",
+      "180.76.76.76",
+      "2400:da00::6666",
+      "114.114.114.114",
+      "114.114.115.115",
+      "114.114.114.119",
+      "114.114.115.119",
+      "114.114.114.110",
+      "114.114.115.110",
+      "180.184.1.1",
+      "180.184.2.2",
+      "101.226.4.6",
+      "218.30.118.6",
+      "123.125.81.6",
+      "140.207.198.6",
+      "1.2.4.8",
+      "210.2.4.8",
+      "52.80.66.66",
+      "117.50.22.22",
+      "2400:7fc0:849e:200::4",
+      "2404:c2c0:85d8:901::4",
+      "117.50.10.10",
+      "52.80.52.52",
+      "2400:7fc0:849e:200::8",
+      "2404:c2c0:85d8:901::8",
+      "117.50.60.30",
+      "52.80.60.30"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "国内IP直连（IPOnDemand：走到 IP 规则时才解析）",
+    "ip": [
+      "geoip:cn"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "其余全部代理",
+    "port": "0-65535",
+    "network": "tcp,udp"
+  }
+]

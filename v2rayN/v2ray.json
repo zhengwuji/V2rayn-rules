@@ -1,0 +1,7 @@
+{
+  "domainDNSAddress": "223.5.5.5",
+  "domainStrategy4Freedom": "UseIP",
+  "normalDNS": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/dns_v2ray_normal.json",
+  "tunDNS": null,
+  "useSystemHosts": true
+}

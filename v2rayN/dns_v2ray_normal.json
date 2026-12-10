@@ -1,0 +1,109 @@
+{
+  "hosts": {
+    "dns.alidns.com": "223.5.5.5",
+    "dns.google": "8.8.8.8",
+    "dns.pub": "119.29.29.29",
+    "geosite:category-ads-all": [
+      "127.0.0.1",
+      "::1"
+    ]
+  },
+  "servers": [
+    {
+      "address": "https://1.1.1.1/dns-query",
+      "domains": [
+        "domain:ip.cn",
+        "geosite:meta",
+        "geosite:binance"
+      ]
+    },
+    {
+      "address": "https://dns.google/dns-query",
+      "domains": [
+        "domain:ip.cn",
+        "geosite:meta",
+        "geosite:binance"
+      ]
+    },
+    {
+      "address": "223.5.5.5",
+      "domains": [
+        "domain:taobao.com",
+        "domain:linuxdo.org",
+        "domain:miuirom.org",
+        "domain:chaipip.com",
+        "domain:lizhi.io",
+        "domain:longbridgehk.com",
+        "domain:chinaplay.store",
+        "domain:letitfly.me",
+        "domain:galaxymacau.com",
+        "domain:lebo.top"
+      ]
+    },
+    {
+      "address": "119.29.29.29",
+      "domains": [
+        "domain:taobao.com",
+        "domain:linuxdo.org",
+        "domain:miuirom.org",
+        "domain:chaipip.com",
+        "domain:lizhi.io",
+        "domain:longbridgehk.com",
+        "domain:chinaplay.store",
+        "domain:letitfly.me",
+        "domain:galaxymacau.com",
+        "domain:lebo.top"
+      ]
+    },
+    {
+      "address": "https://1.1.1.1/dns-query",
+      "domains": [
+        "geosite:geolocation-!cn"
+      ],
+      "expectIPs": [
+        "geoip:!cn"
+      ]
+    },
+    {
+      "address": "https://dns.google/dns-query",
+      "domains": [
+        "geosite:geolocation-!cn"
+      ],
+      "expectIPs": [
+        "geoip:!cn"
+      ]
+    },
+    {
+      "address": "223.5.5.5",
+      "domains": [
+        "geosite:cn",
+        "geosite:tld-cn",
+        "geosite:apple-cn",
+        "geosite:google-cn"
+      ],
+      "expectIPs": [
+        "geoip:cn"
+      ],
+      "skipFallback": true
+    },
+    {
+      "address": "119.29.29.29",
+      "domains": [
+        "geosite:cn",
+        "geosite:tld-cn",
+        "geosite:apple-cn",
+        "geosite:google-cn"
+      ],
+      "expectIPs": [
+        "geoip:cn"
+      ],
+      "skipFallback": true
+    },
+    {
+      "address": "https://1.1.1.1/dns-query"
+    },
+    {
+      "address": "https://dns.google/dns-query"
+    }
+  ]
+}

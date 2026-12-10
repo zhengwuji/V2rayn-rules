@@ -1,0 +1,541 @@
+# 每日同步上游 loyalsoldier/v2ray-rules-dat，镜像 geoip.dat / geosite.dat，
+# 转 sing-box .srs，真实核心校验通过后，先推 release 分支、验完一致性
+# 再发布 Release。上游没变就跳过发布，不做 CDN 刷新（只走 GitHub Raw）。
+# 版本全部写死：Xray 26.11.9、sing-box 1.14.8、geodat2srs 锁定 commit。
+# Actions 全部 pin 到 commit SHA（见下面各 uses 行的 # vX.Y 注释），
+# 以后升级 Action 要手动换 SHA。
+# 路由 JSON 由 build_routing.py 在构建里重新生成：custom 改了，
+# 生成结果有变化就自动提交回 main（[skip ci]），不再让构建失败
+# 拖停 Geo 更新；manifest 记触发构建的那次提交（$GITHUB_SHA）。
+# 路由 JSON 与交叉验证报告在 Release 创建成功后才提交回 main，
+# 跳过发布时报告提交仍照常跑。
+# Release 只保留最近 10 个；每月 keepalive.yml 另防 60 天停用。
+name: build
+
+on:
+  schedule:
+    - cron: "7 1 * * *" # 每天北京时间 09:07
+  workflow_dispatch:
+    inputs:
+      force_publish:
+        description: "强制走完发布链并发布新 Release（内容不变也发布，用于手动全链验证）"
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "custom-*.txt"
+      - "rules/**"
+      - "scripts/**"
+      - "tests/**"
+      - "v2rayN/**"
+      - "versions.json"
+      - "crosscheck-ignore.txt"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+env:
+  XRAY_VERSION: 26.11.9
+  SINGBOX_VERSION: 1.14.8
+  # sing-box 1.14.8 发布页没有 checksums.txt 之类官方校验文件
+  #（2026-12-10 核实：该 Release 附件里无任何校验文件），此值
+  # 是从官方下载实测的 SHA256（2026-12-10 两次下载一致）；
+  # 升级版本时维护者须重新实测并更新。
+  SINGBOX_SHA256: 6e8f1df4be5a483351e55a2e6ab24e21b7a2c804d2d787a7899c7a969ee9f9b7
+  GEODAT2SRS_REF: 368e4b324bb4b8c90da93d1b8429bd0af337dfda
+  # O3 实质守卫：任一分类缩水超过该百分比即失败（默认 20%）。
+  CATEGORY_SHRINK_THRESHOLD: "20"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set variables
+        run: |
+          echo "TAG_NAME=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=Released on $(date -u +%Y%m%d%H%M)" >> "$GITHUB_ENV"
+        shell: bash
+
+      - name: Checkout this repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          # 完整克隆：后面的自动提交步骤要 fetch + rebase + push，
+          # 浅克隆（默认 depth 1）下 rebase 不可靠。
+          fetch-depth: 0
+
+      # P1-9：先取 Loyalsoldier 明确的 Release tag，再从该 tag 的
+      # 地址下载 dat，不用 latest 漂移地址；tag 记进 manifest
+      #（upstream_tag），构建可复现到某一次上游发布。
+      - name: Resolve upstream release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          UPSTREAM_TAG=$(gh api repos/Loyalsoldier/v2ray-rules-dat/releases/latest --jq .tag_name)
+          if [ -z "$UPSTREAM_TAG" ]; then echo "取不到上游 Release tag"; exit 1; fi
+          echo "UPSTREAM_TAG=$UPSTREAM_TAG" >> "$GITHUB_ENV"
+          echo "上游 Release tag: $UPSTREAM_TAG"
+        shell: bash
+
+      - name: Checkout runetfreedom/geodat2srs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          repository: runetfreedom/geodat2srs
+          ref: ${{ env.GEODAT2SRS_REF }}
+          path: geodat2srs
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff  # v5
+        with:
+          go-version-file: ./geodat2srs/go.mod
+          cache: true
+          cache-dependency-path: ./geodat2srs/go.sum
+
+      - name: Run Python unit test suite
+        run: python3 -m unittest discover -s tests -v
+        shell: bash
+
+      - name: Cache locked verification cores
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: ./tools
+          key: cores-linux-amd64-xray-${{ env.XRAY_VERSION }}-sb-${{ env.SINGBOX_VERSION }}-${{ env.SINGBOX_SHA256 }}
+
+      # 上游地址清单检查（小火箭 mirrors.txt 规则的 v2rayN 版）：
+      # 构建实际用到的上游地址必须全部在 sources.txt 里，缺失就失败
+      # 并打印缺的是哪条；新增上游来源先改 sources.txt 再构建。
+      # 注意：geodat2srs 是 checkout 拉取的，这里核对它的仓库地址。
+      # 注意：Loyalsoldier 的四个地址实际用 tag 形式下载
+      # （releases/download/${UPSTREAM_TAG}/...），sources.txt 里
+      # 只登记 latest 形式的规范地址；检查时把 tag 地址换算成
+      # latest 形式再逐条核对。
+      - name: Check sources.txt covers all upstream URLs
+        run: |
+          USED=(
+            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geoip.dat"
+            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geoip.dat.sha256sum"
+            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geosite.dat"
+            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geosite.dat.sha256sum"
+            "https://github.com/runetfreedom/geodat2srs"
+            "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip"
+            "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip.dgst"
+            "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz"
+            "https://raw.githubusercontent.com/v2fly/domain-list-community/master/data/geolocation-cn"
+            "https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/accelerated-domains.china.conf"
+            "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/ChinaDomain.list"
+          )
+          missing=0
+          for url in "${USED[@]}"; do
+            check_url=$(printf '%s' "$url" | sed "s|/releases/download/${UPSTREAM_TAG}/|/releases/latest/download/|")
+            if ! grep -Fxq "$check_url" sources.txt; then
+              echo "sources.txt 缺少上游地址: $check_url（实际用 $url）"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "新增上游来源时先加进 sources.txt 再构建。"
+            exit 1
+          fi
+          echo "sources.txt 覆盖全部 ${#USED[@]} 条上游地址。"
+        shell: bash
+
+      - name: Download upstream dat files
+        run: |
+          mkdir -p ./publish
+          curl --fail --retry 3 -sSL https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geoip.dat -o ./publish/geoip.dat
+          curl --fail --retry 3 -sSL https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geoip.dat.sha256sum -o ./publish/geoip.dat.sha256sum
+          curl --fail --retry 3 -sSL https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geosite.dat -o ./publish/geosite.dat
+          curl --fail --retry 3 -sSL https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${UPSTREAM_TAG}/geosite.dat.sha256sum -o ./publish/geosite.dat.sha256sum
+        shell: bash
+
+      - name: Verify sha256
+        run: |
+          cd ./publish || exit 1
+          sha256sum -c geoip.dat.sha256sum
+          sha256sum -c geosite.dat.sha256sum
+        shell: bash
+
+      # 先生成路由 JSON 再算 build_hash：custom 改了但路由 JSON 没重新
+      # 生成时，build_hash 必须按新内容算，否则跳过判断会误判为“没变”。
+      - name: Generate routing JSON
+        run: |
+          python3 scripts/build_routing.py
+          for f in v2rayN/*.json; do python3 -m json.tool "$f" > /dev/null || exit 1; done
+        shell: bash
+
+      # O1：上游交叉验证移到跳过判断之前，每构建必跑（不带 if 条件）。
+      # 缺口只报告、不自动采纳；下载或解析失败则构建失败、不发布。
+      # 报告写到仓库根目录 crosscheck-report.md，下一步有变化时单独
+      # 自动提交回 main——跳过发布时这一步照常跑、照常提交报告。
+      - name: Cross-check upstream coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/crosscheck_upstream.py --geosite-dat ./publish/geosite.dat --out crosscheck-report.md
+        shell: bash
+
+      - name: Check whether upstream or build changed
+        run: |
+          if [ "${{ inputs.force_publish }}" = "true" ]; then
+            echo "手动强制发布：跳过比对，走完发布链。"
+            echo "SKIP_PUBLISH=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          set +e
+          mkdir -p ./prev
+          gh release download --pattern 'geoip.dat.sha256sum' --pattern 'geosite.dat.sha256sum' --pattern 'manifest.json' --dir ./prev --clobber
+          set -e
+          # 注意：gh release download 只要命中任一 pattern 就返回 0，不能只看退出码。
+          # 旧版 Release（如 202612091110）没有 manifest.json，缺失任一比对文件
+          # 都视为“没有上一版可比对”，继续发布，绝不能在这里崩掉。
+          for f in ./prev/geoip.dat.sha256sum ./prev/geosite.dat.sha256sum ./prev/manifest.json; do
+            if [ ! -f "$f" ]; then
+              echo "上一版缺失比对文件 $f，视为没有上一版可比对，继续发布。"
+              echo "SKIP_PUBLISH=false" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          NEW_GEOIP=$(awk '{print $1}' ./publish/geoip.dat.sha256sum)
+          NEW_GEOSITE=$(awk '{print $1}' ./publish/geosite.dat.sha256sum)
+          OLD_GEOIP=$(awk '{print $1}' ./prev/geoip.dat.sha256sum)
+          OLD_GEOSITE=$(awk '{print $1}' ./prev/geosite.dat.sha256sum)
+          NEW_BUILD_HASH=$(python3 scripts/build_hash.py --geodat2srs-ref "$GEODAT2SRS_REF" --xray-version "$XRAY_VERSION" --singbox-version "$SINGBOX_VERSION")
+          OLD_BUILD_HASH=$(python3 -c "import json; print(json.load(open('./prev/manifest.json'))['build_hash'])")
+          echo "上游 geoip: 新 $NEW_GEOIP / 旧 $OLD_GEOIP"
+          echo "上游 geosite: 新 $NEW_GEOSITE / 旧 $OLD_GEOSITE"
+          echo "build_hash: 新 $NEW_BUILD_HASH / 旧 $OLD_BUILD_HASH"
+          if [ "$NEW_GEOIP" = "$OLD_GEOIP" ] && [ "$NEW_GEOSITE" = "$OLD_GEOSITE" ] && [ "$NEW_BUILD_HASH" = "$OLD_BUILD_HASH" ]; then
+            echo "上游 dat 与本次构建内容都没变，跳过本次发布（不发 Release、不推 release 分支）。"
+            echo "SKIP_PUBLISH=true" >> "$GITHUB_ENV"
+          else
+            echo "上游或构建内容有变化，继续发布。"
+            echo "SKIP_PUBLISH=false" >> "$GITHUB_ENV"
+          fi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate sing-box srs
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          go build -C geodat2srs ./
+          ./geodat2srs/geodat2srs geoip -i ./publish/geoip.dat -o ./tmp/sing-box/rule-set-geoip/ --prefix "geoip-"
+          ./geodat2srs/geodat2srs geosite -i ./publish/geosite.dat -o ./tmp/sing-box/rule-set-geosite/ --prefix "geosite-"
+          ls ./tmp/sing-box/rule-set-geoip/ | head -5
+          ls ./tmp/sing-box/rule-set-geosite/ | head -5
+          test -f ./tmp/sing-box/rule-set-geoip/geoip-cn.srs
+          test -f ./tmp/sing-box/rule-set-geosite/geosite-cn.srs
+          test -f './tmp/sing-box/rule-set-geosite/geosite-geolocation-!cn.srs'
+        shell: bash
+
+      - name: Verify with real Xray and sing-box cores
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          mkdir -p ./tools
+          if [ ! -x ./tools/xray ]; then
+            curl --fail --retry 3 -sSL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip" -o ./tools/Xray-linux-64.zip
+            curl --fail --retry 3 -sSL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip.dgst" -o ./tools/Xray-linux-64.zip.dgst
+            EXPECTED_XRAY_SHA256=$(grep '^SHA2-256=' ./tools/Xray-linux-64.zip.dgst | cut -d= -f2 | tr -d '[:space:]')
+            ACTUAL_XRAY_SHA256=$(sha256sum ./tools/Xray-linux-64.zip | awk '{print $1}')
+            if [ -z "$EXPECTED_XRAY_SHA256" ] || [ "$EXPECTED_XRAY_SHA256" != "$ACTUAL_XRAY_SHA256" ]; then
+              echo "Xray zip SHA256 不匹配：期望 $EXPECTED_XRAY_SHA256 / 实际 $ACTUAL_XRAY_SHA256"
+              exit 1
+            fi
+            echo "Xray zip SHA256 校验通过（.dgst）"
+            unzip -o ./tools/Xray-linux-64.zip xray -d ./tools
+            chmod +x ./tools/xray
+          else
+            echo "命中缓存：直接复用 ./tools/xray"
+          fi
+          if [ ! -x ./tools/sing-box ]; then
+            curl --fail --retry 3 -sSL "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" -o ./tools/sing-box.tar.gz
+            ACTUAL_SINGBOX_SHA256=$(sha256sum ./tools/sing-box.tar.gz | awk '{print $1}')
+            if [ "$SINGBOX_SHA256" != "$ACTUAL_SINGBOX_SHA256" ]; then
+              echo "sing-box tar.gz SHA256 不匹配：期望 $SINGBOX_SHA256 / 实际 $ACTUAL_SINGBOX_SHA256"
+              exit 1
+            fi
+            echo "sing-box tar.gz SHA256 校验通过（仓库自测值）"
+            tar -xzf ./tools/sing-box.tar.gz --strip-components=1 -C ./tools "sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box"
+            chmod +x ./tools/sing-box
+          else
+            echo "命中缓存：直接复用 ./tools/sing-box"
+          fi
+          ./tools/xray version | head -1
+          ./tools/sing-box version | head -1
+          python3 scripts/verify_cores.py --srs-dir ./tmp/sing-box --asset-dir ./publish --xray ./tools/xray --singbox ./tools/sing-box
+          python3 scripts/merge_geosite.py --in ./publish/geosite.dat --verify-only
+        shell: bash
+
+      # O2 锚点断言：真实核心校验之后跑。锚点验的是本次构建的产物，
+      # 不发布就不用验，所以仍带 if: SKIP_PUBLISH != 'true'。
+      # 三套路由各一次：whitelist、global、blacklist。
+      - name: Check routing anchors with real Xray
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing whitelist
+          python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing global
+          python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing blacklist
+        shell: bash
+
+      # O3 分类条目数实质守卫：先算当前条目数，再和上一版 manifest 比对。
+      # 上一版 manifest 在跳过判断步骤里已下载到 ./prev/manifest.json；
+      # 上一版 geosite.dat 与 geoip.dat 如能取到（最新 Release 的附件），
+      # 一并取来做覆盖核对；取不到时退回数量规则（fail-closed）。
+      # prev manifest 缺失（第一版 Release 没有 manifest）时脚本只
+      # 打印警告、不失败、不阻塞。只在发布路径跑。
+      - name: Guard against category shrinkage
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          python3 scripts/check_category_counts.py --geoip-dat ./publish/geoip.dat --geosite-dat ./publish/geosite.dat --write-counts ./tmp/category-counts.json
+          set +e
+          gh release download --pattern 'geosite.dat' --dir ./prev --clobber
+          gh release download --pattern 'geoip.dat' --dir ./prev --clobber
+          set -e
+          PREV_DAT_ARGS=""
+          if [ -f ./prev/geosite.dat ]; then
+            PREV_DAT_ARGS="$PREV_DAT_ARGS --prev-geosite-dat ./prev/geosite.dat"
+          else
+            echo "警告：上一版 geosite.dat 没取到，geosite 覆盖核对退回数量规则。"
+          fi
+          if [ -f ./prev/geoip.dat ]; then
+            PREV_DAT_ARGS="$PREV_DAT_ARGS --prev-geoip-dat ./prev/geoip.dat"
+          else
+            echo "警告：上一版 geoip.dat 没取到，geoip 覆盖核对退回数量规则。"
+          fi
+          python3 scripts/check_category_counts.py --geoip-dat ./publish/geoip.dat --geosite-dat ./publish/geosite.dat --compare ./prev/manifest.json ./tmp/category-counts.json $PREV_DAT_ARGS --threshold "$CATEGORY_SHRINK_THRESHOLD"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate manifest.json
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          BUILD_HASH=$(python3 scripts/build_hash.py --geodat2srs-ref "$GEODAT2SRS_REF" --xray-version "$XRAY_VERSION" --singbox-version "$SINGBOX_VERSION")
+          echo "build_hash=$BUILD_HASH"
+          echo "repo_commit=$GITHUB_SHA"
+          python3 - <<PYEOF
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          publish = Path("./publish")
+          srs = Path("./tmp/sing-box")
+
+          def sha256_field(name: str) -> str:
+              return (publish / name).read_text(encoding="utf-8").split()[0]
+
+          def count_files(path: Path) -> int:
+              return len(list(path.glob("*.srs"))) if path.is_dir() else 0
+
+          manifest = {
+              "built_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "source_hash": {
+                  "geoip_dat": sha256_field("geoip.dat.sha256sum"),
+                  "geosite_dat": sha256_field("geosite.dat.sha256sum"),
+              },
+              "geoip_sha256": sha256_field("geoip.dat.sha256sum"),
+              "geosite_sha256": sha256_field("geosite.dat.sha256sum"),
+              "build_hash": "$BUILD_HASH",
+              "repo_commit": "$GITHUB_SHA",
+              "upstream_tag": "$UPSTREAM_TAG",
+              "geodat2srs_ref": "$GEODAT2SRS_REF",
+              "xray_version": "$XRAY_VERSION",
+              "singbox_version": "$SINGBOX_VERSION",
+              "srs_geoip_count": count_files(srs / "rule-set-geoip"),
+              "srs_geosite_count": count_files(srs / "rule-set-geosite"),
+          }
+          manifest["srs_total_count"] = manifest["srs_geoip_count"] + manifest["srs_geosite_count"]
+
+          # O1：crosscheck 缺口数：从 crosscheck-report.md 读
+          # “三表合计缺口（去重）”的数字；报告缺失时写 null，不要崩。
+          import re
+          gaps = None
+          report = Path("crosscheck-report.md")
+          if report.is_file():
+              m = re.search(r"三表合计缺口（去重）：\*\*(\d+)\*\*",
+                            report.read_text(encoding="utf-8"))
+              if m:
+                  gaps = int(m.group(1))
+          manifest["crosscheck_gaps"] = gaps
+
+          # P1-9：来源版本（只记录，不锁定）：从 crosscheck-report.md
+          # 的“来源版本：...”行解析三张外部表的 commit SHA；报告
+          # 缺失或行缺失时写 null，不崩。
+          versions = None
+          if report.is_file():
+              m = re.search(
+                  r"来源版本：v2fly-geolocation-cn=(\S+) "
+                  r"felixonmars-accelerated-domains=(\S+) "
+                  r"acl4ssr-chinadomain=(\S+)",
+                  report.read_text(encoding="utf-8"))
+              if m:
+                  versions = {
+                      "v2fly-geolocation-cn": m.group(1),
+                      "felixonmars-accelerated-domains": m.group(2),
+                      "acl4ssr-chinadomain": m.group(3),
+                  }
+          manifest["source_versions"] = versions
+
+          # O3：分类条目数（守卫步骤已写到 ./tmp/category-counts.json）。
+          counts_path = Path("./tmp/category-counts.json")
+          if counts_path.is_file():
+              manifest["category_counts"] = json.loads(
+                  counts_path.read_text(encoding="utf-8"))
+          else:
+              print("警告：./tmp/category-counts.json 缺失，"
+                    "manifest 的 category_counts 写 null")
+              manifest["category_counts"] = None
+
+          (publish / "manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(manifest, indent=2))
+          PYEOF
+        shell: bash
+
+      - name: Git push assets to "release" branch
+        if: env.SKIP_PUBLISH != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mv ./tmp/sing-box ./publish/sing-box
+          cd publish || exit 1
+          git init
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b release
+          git add geoip.dat geosite.dat geoip.dat.sha256sum geosite.dat.sha256sum manifest.json sing-box
+          git commit -m "${{ env.RELEASE_NAME }}"
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          AUTH_HEADER=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" push -f -u origin release
+        shell: bash
+
+      - name: Verify release branch manifest matches
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          for i in 1 2 3 4 5; do
+            if gh api "repos/${{ github.repository }}/contents/manifest.json?ref=release" --jq '.content' | tr -d '\n' | base64 -d > /tmp/branch-manifest.json 2>/dev/null; then
+              break
+            fi
+            echo "第 $i 次取分支 manifest 失败，10 秒后重试"
+            sleep 10
+          done
+          python3 - <<'PYEOF'
+          import json
+          from pathlib import Path
+
+          local = json.loads(Path("./publish/manifest.json").read_text(encoding="utf-8"))
+          branch = json.loads(Path("/tmp/branch-manifest.json").read_text(encoding="utf-8"))
+          for key in ("geoip_sha256", "geosite_sha256", "build_hash"):
+              if local[key] != branch.get(key):
+                  raise SystemExit(
+                      f"manifest 不一致: {key} 本地 {local[key]} / 分支 {branch.get(key)}")
+              print(f"manifest 一致: {key}={local[key]}")
+          print("release 分支 manifest 与本地一致，允许发 Release")
+          PYEOF
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create Release
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          # 注意：上一步已把 ./tmp/sing-box 移到 ./publish/sing-box，
+          # 这里必须从 publish/sing-box 打包，不能再 cd ./tmp/sing-box。
+          cd ./publish/sing-box || exit 1
+          zip -r ../sing-box.zip ./*
+          cd ../.. || exit 1
+          python3 scripts/build_offline_bundle.py \
+            --asset-dir ./publish --srs-dir ./publish/sing-box \
+            --out ./publish/v2rayN-offline-bundle.zip
+          gh release create "$TAG_NAME" --title "$RELEASE_NAME" \
+            ./publish/geoip.dat ./publish/geosite.dat \
+            ./publish/geoip.dat.sha256sum ./publish/geosite.dat.sha256sum \
+            ./publish/manifest.json ./publish/sing-box.zip \
+            ./publish/v2rayN-offline-bundle.zip
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 按 createdAt 倒序、跳过最新 10 个，删其余；不在 gh 的默认顺序上
+      # 赌——万一顺序反了会删掉最新版。只删旧 Release 及其 tag，
+      # latest 与 release 分支不受影响。
+      - name: Prune old releases, keep latest 10
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          mapfile -t OLD_TAGS < <(gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName')
+          if [ "${#OLD_TAGS[@]}" -eq 0 ]; then
+            echo "Release 不超过 10 个，无需清理。"
+            exit 0
+          fi
+          for tag in "${OLD_TAGS[@]}"; do
+            echo "删除旧 Release: $tag"
+            gh release delete "$tag" --yes --cleanup-tag || echo "警告：删除 $tag 失败，继续"
+          done
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # custom 改了但路由 JSON 没重新生成时，以前是 git diff 失败、
+      # 整个构建失败、Geo 更新随之停掉。现在改成自动提交回 main：
+      # 提交信息带 [skip ci]，不会触发新的构建。
+      # 注意：这一步在 Release 创建成功后才跑——路由 JSON 先推 main
+      # 再建 Release 会让失败的 Release 误标新版路由；manifest 记
+      # 的是触发构建的那次提交（$GITHUB_SHA），不是这次提交后的 HEAD。
+      - name: Commit regenerated routing JSON if changed
+        if: env.SKIP_PUBLISH != 'true'
+        run: |
+          if git diff --quiet -- v2rayN/whitelist.json v2rayN/global.json v2rayN/blacklist.json v2rayN/template.json v2rayN/dns_v2ray_normal.json v2rayN/dns_singbox_normal.json v2rayN/tun_singbox_dns.json v2rayN/simple_dns.json crosscheck-report.md; then
+            echo "路由 JSON 与交叉验证报告无变化，无需提交。"
+            exit 0
+          fi
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add v2rayN/whitelist.json v2rayN/global.json v2rayN/blacklist.json v2rayN/template.json v2rayN/dns_v2ray_normal.json v2rayN/dns_singbox_normal.json v2rayN/tun_singbox_dns.json v2rayN/simple_dns.json crosscheck-report.md
+          git commit -m "[skip ci] chore: regenerate routing JSON, DNS templates and cross-check report"
+          # 先直接推；main 在此期间被别人推过才走 fetch + rebase 重试。
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git rebase origin/main || { echo "自动提交 rebase 失败，main 可能已有冲突改动"; exit 1; }
+            git push origin HEAD:main
+          fi
+          echo "已自动提交路由 JSON，HEAD=$(git rev-parse HEAD)"
+        shell: bash
+
+      # O1：crosscheck-report.md 有变化时单独自动提交回 main。
+      # 提交信息带 [skip ci]，git add 仅该文件；push 失败时
+      # fetch + rebase 重试一次；无变化时什么都不做。
+      # 注意：这一步不带 if 条件——跳过发布（SKIP_PUBLISH=true）时
+      # 发布步骤都跳过，本步照常跑、照常提交报告；前一步已提交过
+      # 路由 JSON（+报告，如有残留变化），两处提交不冲突——本步
+      # 只处理前一步之后报告仍有变化的情况。
+      - name: Commit cross-check report if changed
+        run: |
+          if git diff --quiet -- crosscheck-report.md; then
+            echo "交叉验证报告无变化，无需提交。"
+            exit 0
+          fi
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crosscheck-report.md
+          git commit -m "[skip ci] chore: update cross-check report"
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git rebase origin/main || { echo "交叉验证报告自动提交 rebase 失败，main 可能已有冲突改动"; exit 1; }
+            git push origin HEAD:main
+          fi
+          echo "已自动提交交叉验证报告，HEAD=$(git rev-parse HEAD)"
+        shell: bash
+
+      - name: Report skipped publish
+        if: env.SKIP_PUBLISH == 'true'
+        run: |
+          echo "上游 dat 与上一 Release 完全一致，本次只校验、不发布。"
+          echo "最新 Release 与 release 分支保持上一版不变。"
+        shell: bash

@@ -1,0 +1,29 @@
+# sources.txt — 构建依赖的全部上游地址清单（小火箭 mirrors.txt 规则的 v2rayN 版）
+#
+# 构建实际用到的上游地址必须全部出现在这里，build.yml 开头的检查步骤会
+# 逐条核对，缺失就失败并打印缺的是哪条。新增上游来源时先加进本文件，
+# 否则构建不通过。版本号升级时同步改这里对应的地址。
+#
+# 每行一条地址，# 开头为注释。地址按构建使用顺序排列。
+
+# Loyalsoldier 上游 Geo 数据（每天同步的 dat 与校验文件）
+# 构建在运行时先取上游最新 Release tag，再从该 tag 的地址下载，
+# 这里只登记 latest 形式的规范地址；build.yml 的检查步骤会把
+# tag 地址换算成 latest 形式再核对，manifest 记本次实际用的 tag。
+https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
+https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat.sha256sum
+https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat.sha256sum
+
+# dat 转 sing-box SRS 工具（checkout 时锁定 commit 368e4b324bb4b8c90da93d1b8429bd0af337dfda）
+https://github.com/runetfreedom/geodat2srs
+
+# 真实核心检查用的内核包（Xray 26.11.9、sing-box 1.14.8）
+https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip
+https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip.dgst
+https://github.com/SagerNet/sing-box/releases/download/v1.14.8/sing-box-1.14.8-linux-amd64.tar.gz
+
+# 上游交叉验证用的三张外部国内域名表
+https://raw.githubusercontent.com/v2fly/domain-list-community/master/data/geolocation-cn
+https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/accelerated-domains.china.conf
+https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/ChinaDomain.list

@@ -1,0 +1,8 @@
+# CI 生成的中间产物，不提交到 main 分支
+/publish/
+/tmp/
+geodat2srs/
+*.dat
+*.srs
+__pycache__/
+*.pyc

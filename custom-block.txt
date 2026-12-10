@@ -1,0 +1,17 @@
+# custom-block.txt — 手动拦截规则（唯一源头）
+#
+# 维护方式：只改这个文件，不要在 v2rayN 界面里改。
+# 从仓库拉取路由模板会覆盖 v2rayN 里本地改的路由，
+# 仓库里的这个文件才是不会丢的源头。
+# 改完提交后，CI 运行 scripts/build_routing.py 重新生成
+# v2rayN/whitelist.json、global.json、blacklist.json；生成结果
+# 与提交的文件不一致时构建失败。
+#
+# 格式：每行一条，domain: 前缀表示普通域名，geosite: 前缀表示
+# loyalsoldier 规则集里的分类。# 开头为注释。
+# 顺序即优先级：手动拦截在 whitelist、global、blacklist 三套路由里
+# 都插在广告拦截之后、局域网规则之前。
+#
+# 目前为空（只有注释）：空文件时三套路由里都不出现手动拦截规则。
+# 注意：与 custom-direct.txt / custom-proxy.txt 有重叠条目时
+# 构建失败（直接/代理/拦截三者矛盾，fail-closed）。

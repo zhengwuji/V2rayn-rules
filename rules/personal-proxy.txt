@@ -1,0 +1,3 @@
+# rules/personal-proxy.txt — 个人代理规则层（默认为空，不进入公开模板）
+#
+# 默认构建不引入本文件；本地使用 `--include-personal` 可叠加到手动代理中。
