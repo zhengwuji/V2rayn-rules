@@ -16,9 +16,15 @@
       "detour": "proxy"
     },
     {
-      "type": "udp",
+      "type": "https",
       "tag": "local",
-      "server": "223.5.5.5"
+      "server": "223.5.5.5",
+      "server_port": 443,
+      "path": "/dns-query",
+      "tls": {
+        "enabled": true,
+        "server_name": "dns.alidns.com"
+      }
     }
   ],
   "rules": [
@@ -29,6 +35,24 @@
       ],
       "action": "predefined",
       "rcode": "NOERROR"
+    },
+    {
+      "rule_set": [
+        "geosite-private"
+      ],
+      "server": "local"
+    },
+    {
+      "domain_suffix": [
+        "ts.net",
+        "local",
+        "lan",
+        "home.arpa",
+        "localdomain",
+        "internal",
+        "intranet"
+      ],
+      "server": "local"
     },
     {
       "domain_suffix": [
@@ -76,7 +100,17 @@
         "cm.steampowered.com",
         "steamchina.com",
         "epicgames-download1-1251447533.file.myqcloud.com",
-        "cdn1-epicgames-1251447533.file.myqcloud.com"
+        "cdn1-epicgames-1251447533.file.myqcloud.com",
+        "blzddist1-a.akamaihd.net",
+        "blzddist2-a.akamaihd.net",
+        "blizzard.vo.llnwd.net",
+        "level3.blizzard.com",
+        "origin-a.akamaihd.net",
+        "eaassets-a.akamaihd.net",
+        "lol.dyn.riotcdn.net",
+        "lol.secure.dyn.riotcdn.net",
+        "valorant.dyn.riotcdn.net",
+        "valorant.secure.dyn.riotcdn.net"
       ],
       "server": "local"
     },
@@ -92,5 +126,7 @@
       "server": "local"
     }
   ],
-  "final": "remote"
+  "final": "remote",
+  "reverse_mapping": true,
+  "cache_capacity": 4096
 }

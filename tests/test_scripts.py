@@ -54,6 +54,10 @@ class TestVersionAndHashSync(unittest.TestCase):
         self.assertEqual(verify_cores.XRAY_VERSION, versions["xray_version"])
         self.assertEqual(verify_cores.SINGBOX_VERSION, versions["singbox_version"])
 
+        health_yml = (ROOT / ".github" / "workflows" / "health.yml").read_text(encoding="utf-8")
+        self.assertIn("versions.json", health_yml)
+        self.assertIn(f"当前 {versions['xray_version']}", health_yml)
+
         sources = (ROOT / "sources.txt").read_text(encoding="utf-8")
         self.assertIn(f"/v{versions['xray_version']}/Xray-linux-64.zip", sources)
         self.assertIn(
@@ -217,7 +221,7 @@ class TestBuildRoutingAndDNS(unittest.TestCase):
         self.assertIn("广告与遥测拦截", wl_remarks)
         self.assertLess(wl_remarks.index("bittorrent直连"), wl_remarks.index("手动代理"))
         self.assertGreater(wl_remarks.index("阻断境外UDP443禁QUIC"), wl_remarks.index("国内域名直连"))
-        self.assertLess(wl_remarks.index("阻断境外UDP443禁QUIC"), wl_remarks.index("境外域名代理"))
+        self.assertLess(wl_remarks.index("阻断境外UDP443禁QUIC"), wl_remarks.index("其余全部代理"))
         self.assertIn("组网与内网后缀直连", wl_remarks)
         self.assertIn("组网IP直连", wl_remarks)
         self.assertIn("系统更新直连", wl_remarks)
@@ -242,6 +246,174 @@ class TestBuildRoutingAndDNS(unittest.TestCase):
         self.assertIn("geosite:netflix", media_rule["domain"])
         self.assertIn("100.64.0.0/10", json.dumps(bl))
         self.assertIn("100.64.0.0/10", json.dumps(gl))
+
+    def test_dns_private_and_lan_suffix_local_without_expectips(self) -> None:
+        direct = ["domain:linuxdo.org"]
+        proxy = ["domain:ip.cn"]
+        dns_xr = build_routing.build_dns_v2ray(direct, proxy)
+        dns_sb = build_routing.build_dns_singbox(direct, proxy)
+        tun_sb = build_routing.build_dns_singbox(direct, proxy, tun=True)
+        build_routing.verify_dns(dns_xr, dns_sb, direct, proxy, tun_singbox=tun_sb)
+        sufs = ["ts.net", "local", "lan", "home.arpa", "localdomain", "internal", "intranet"]
+
+        # Xray：内网 / 组网规则排在远程条目之前，且不带 expectIPs。
+        xr_servers = dns_xr["servers"]
+        private_idx = [i for i, s in enumerate(xr_servers)
+                       if "geosite:private" in s.get("domains", [])]
+        self.assertTrue(private_idx)
+        self.assertNotIn("expectIPs", xr_servers[private_idx[0]])
+        noncn_idx = next(i for i, s in enumerate(xr_servers)
+                         if "geosite:geolocation-!cn" in s.get("domains", []))
+        self.assertLess(private_idx[0], noncn_idx)
+        for s in xr_servers:
+            dom = s.get("domains", [])
+            if any(f"domain:{suf}" in dom for suf in sufs):
+                self.assertNotIn("expectIPs", s)
+            if "geosite:win-update" in dom or "geosite:apple-update" in dom:
+                self.assertNotIn("expectIPs", s)
+                self.assertFalse(s.get("skipFallback"))
+                self.assertNotIn("geosite:cn", dom)
+
+        # sing-box：local 升级为按 IP 直连的国内 DoH，规则排在远程 final 之前。
+        local = next(s for s in dns_sb["servers"] if s.get("tag") == "local")
+        self.assertEqual(local["type"], "https")
+        self.assertEqual(local["server"], "223.5.5.5")
+        self.assertEqual(local["server_port"], 443)
+        self.assertEqual(local["path"], "/dns-query")
+        self.assertTrue(local["tls"]["enabled"])
+        self.assertEqual(local["tls"]["server_name"], "dns.alidns.com")
+        self.assertNotIn("detour", local)
+        self.assertEqual(dns_sb["final"], "remote")
+
+        rules = dns_sb["rules"]
+        cn_idx = next(i for i, r in enumerate(rules)
+                      if "geosite-cn" in r.get("rule_set", []))
+        priv_idx = next(i for i, r in enumerate(rules)
+                        if "geosite-private" in r.get("rule_set", []))
+        suf_idx = next(i for i, r in enumerate(rules)
+                       if "domain_suffix" in r and set(sufs) <= set(r["domain_suffix"]))
+        self.assertLess(priv_idx, cn_idx)
+        self.assertLess(suf_idx, cn_idx)
+        self.assertEqual(rules[priv_idx].get("server"), "local")
+
+        # TUN 预设与普通预设差异化：开启 reverse_mapping（Avoid sing-box 1.14 deprecated independent_cache）。
+        self.assertTrue(tun_sb.get("reverse_mapping"))
+        self.assertEqual(tun_sb.get("cache_capacity"), 4096)
+        self.assertNotIn("independent_cache", tun_sb)
+        self.assertFalse(dns_sb.get("reverse_mapping", False))
+
+    def test_quic_order_bt_in_global_and_lite_ai(self) -> None:
+        direct = build_routing.read_custom(ROOT / "custom-direct.txt")
+        proxy = build_routing.read_custom(ROOT / "custom-proxy.txt")
+        wl = build_routing.build_whitelist(direct, proxy, include_ads=True)
+        wl_noad = build_routing.build_whitelist(direct, proxy, include_ads=False)
+        gl = build_routing.build_global()
+        bl = build_routing.build_blacklist()
+        lite = build_routing.build_lite_ai(direct, proxy)
+        build_routing.verify("lite_ai.json", lite, direct, proxy)
+
+        for rules in (wl, wl_noad):
+            remarks = [r["remarks"] for r in rules]
+            q = remarks.index("阻断境外UDP443禁QUIC")
+            q_rule = rules[q]
+            self.assertEqual(q_rule["domain"], ["geosite:google", "geosite:geolocation-!cn"])
+            self.assertGreater(q, remarks.index("Apple/Google中国节点直连"))
+            self.assertLess(q, remarks.index("境外域名代理"))
+            self.assertLess(q, remarks.index("局域网IP直连"))
+            self.assertLess(q, remarks.index("其余全部代理"))
+
+        bl_remarks = [r["remarks"] for r in bl]
+        q = bl_remarks.index("阻断UDP443禁QUIC")
+        for name in ("局域网域名直连", "组网与内网后缀直连", "局域网IP直连", "组网IP直连"):
+            self.assertGreater(q, bl_remarks.index(name))
+
+        gl_remarks = [r["remarks"] for r in gl]
+        self.assertLess(gl_remarks.index("广告与遥测拦截"), gl_remarks.index("bittorrent直连"))
+        self.assertLess(gl_remarks.index("bittorrent直连"), gl_remarks.index("局域网域名直连"))
+        bt_rule = next(r for r in gl if r["remarks"] == "bittorrent直连")
+        self.assertEqual(bt_rule["outboundTag"], "direct")
+        self.assertEqual(bt_rule["protocol"], ["bittorrent"])
+
+        self.assertEqual([r["remarks"] for r in lite], [
+            "广告与遥测拦截", "bittorrent直连", "局域网域名直连",
+            "组网与内网后缀直连", "手动直连", "手动代理",
+            "AI 与海外开发服务代理", "局域网IP直连", "组网IP直连", "其余全部直连"])
+        ai_rule = next(r for r in lite if r["remarks"] == "AI 与海外开发服务代理")
+        self.assertEqual(ai_rule["outboundTag"], "proxy")
+        self.assertEqual(ai_rule["domain"], [
+            "geosite:category-ai-!cn", "geosite:github", "geosite:docker",
+            "geosite:npmjs", "domain:pypi.org", "domain:files.pythonhosted.org",
+            "geosite:google"])
+        final_rule = lite[-1]
+        self.assertEqual(final_rule["outboundTag"], "direct")
+        self.assertEqual(final_rule["port"], "0-65535")
+        self.assertEqual(final_rule["network"], "tcp,udp")
+
+    def test_ad_allow_inserted_before_ads_and_dns(self) -> None:
+        ad_allow = ["domain:safe-ads.example", "geosite:category-ads"]
+        direct = ["domain:linuxdo.org"]
+        proxy = ["domain:ip.cn"]
+        block = ["domain:blocked.example"]
+        cases = (
+            ("whitelist.json", build_routing.build_whitelist(direct, proxy, block, True, ad_allow)),
+            ("whitelist_noad.json", build_routing.build_whitelist(direct, proxy, block, False, ad_allow)),
+            ("global.json", build_routing.build_global(block, ad_allow)),
+            ("blacklist.json", build_routing.build_blacklist(block, ad_allow)),
+            ("lite_ai.json", build_routing.build_lite_ai(direct, proxy, block, ad_allow)),
+        )
+        for name, rules in cases:
+            build_routing.verify(name, rules, direct, proxy, block, ad_allow=ad_allow)
+            remarks = [r["remarks"] for r in rules]
+            if "广告与遥测拦截" in remarks:
+                idx = remarks.index("广告防误杀放行")
+                self.assertLess(idx, remarks.index("广告与遥测拦截"))
+                self.assertEqual(rules[idx]["outboundTag"], "direct")
+                self.assertEqual(rules[idx]["domain"], ad_allow)
+            else:
+                self.assertNotIn("广告防误杀放行", remarks)
+
+        dns_xr = build_routing.build_dns_v2ray(direct, proxy, block, ad_allow=ad_allow)
+        dns_sb = build_routing.build_dns_singbox(direct, proxy, block, ad_allow=ad_allow)
+        tun_sb = build_routing.build_dns_singbox(direct, proxy, block, ad_allow=ad_allow, tun=True)
+        build_routing.verify_dns(dns_xr, dns_sb, direct, proxy,
+                                 ad_allow=ad_allow, tun_singbox=tun_sb)
+        xr_servers = dns_xr["servers"]
+        allow_i = next(i for i, s in enumerate(xr_servers)
+                       if "domain:safe-ads.example" in s.get("domains", []))
+        # Xray 侧广告拦截靠 hosts（额→127.0.0.1），放行规则必须排在
+        # 所有常规服务器（内网 / 远程 / 兜底）之前。
+        self.assertEqual(allow_i, 0)
+        self.assertIn("geosite:category-ads-all", dns_xr["hosts"])
+        priv_i = next(i for i, s in enumerate(xr_servers)
+                      if "geosite:private" in s.get("domains", []))
+        self.assertLess(allow_i, priv_i)
+        sb_rules = dns_sb["rules"]
+        sb_allow_i = next(i for i, r in enumerate(sb_rules)
+                          if "safe-ads.example" in r.get("domain_suffix", []))
+        sb_ads_i = next(i for i, r in enumerate(sb_rules)
+                        if "geosite-category-ads-all" in r.get("rule_set", []))
+        self.assertLess(sb_allow_i, sb_ads_i)
+
+        # 放行与拦截互斥（fail-closed）。
+        with self.assertRaises(ValueError):
+            build_routing.check_custom_conflicts(
+                direct, proxy, ["domain:safe-ads.example"], ad_allow)
+
+    def test_template_lists_five_latest_presets(self) -> None:
+        template = json.loads((ROOT / "v2rayN" / "template.json").read_text(encoding="utf-8"))
+        items = template["routingItems"]
+        self.assertEqual(len(items), 5)
+        self.assertEqual([i["remarks"] for i in items],
+                         ["智能分流", "智能分流-无广告", "全局代理", "仅代理被墙", "极简AI开发"])
+        self.assertEqual(set(verify_release.ROUTING_FILES),
+                         {"whitelist.json", "whitelist_noad.json", "global.json",
+                          "blacklist.json", "lite_ai.json"})
+        for item, fname in zip(items, verify_release.ROUTING_FILES):
+            self.assertTrue(item["url"].endswith("/v2rayN/" + fname))
+            self.assertIn("/main/v2rayN/", item["url"])
+        lite = items[-1]
+        self.assertEqual(lite["domainStrategy"], "AsIs")
+        self.assertEqual(lite["finalOutboundTag"], "direct")
 
     def test_personal_layer_merges_cleanly(self) -> None:
         base_d = build_routing.load_layered_custom(ROOT / "custom-direct.txt", None)
@@ -335,13 +507,30 @@ class TestCrosscheckAndDiagnose(unittest.TestCase):
         self.assertEqual(by_t["100.64.0.1"]["routing"]["global"]["outbound"], "direct")
         self.assertEqual(by_t["pypi.org"]["routing"]["blacklist"]["outbound"], "proxy")
 
-        # UDP 443：手动直连国内域名放行，未收录境外域名被阻断
+        # UDP 443：手动直连国内域名与组网直连 IP 放行；精准限定境外域名阻断，不误拦纯 IP/未收录域名
         udp_res = diagnose.diagnose_targets(
-            ["linuxdo.org", "unknown-overseas.example"], ROOT, network="udp", port=443
+            ["linuxdo.org", "unknown-overseas.example", "100.64.0.1"],
+            ROOT, network="udp", port=443
         )
         by_u = {r["target"]: r for r in udp_res}
         self.assertEqual(by_u["linuxdo.org"]["routing"]["whitelist"]["outbound"], "direct")
-        self.assertEqual(by_u["unknown-overseas.example"]["routing"]["whitelist"]["outbound"], "block")
+        self.assertEqual(by_u["100.64.0.1"]["routing"]["whitelist"]["outbound"], "direct")
+        self.assertEqual(by_u["unknown-overseas.example"]["routing"]["whitelist"]["outbound"], "proxy")
+        self.assertEqual(by_u["unknown-overseas.example"]["routing"]["blacklist"]["outbound"], "block")
+        # 已知境外 geosite 域名（用模拟 geosite 覆盖对象）UDP 443 精确阻断
+        class _FakeCover:
+            def __init__(self, domains):
+                self._domains = set(domains)
+            def covered(self, domain):
+                return domain in self._domains
+
+        wl_rules = json.loads((ROOT / "v2rayN" / "whitelist.json").read_text(encoding="utf-8"))
+        hit = diagnose.eval_routing(
+            "youtube.com", False, wl_rules,
+            {"google": _FakeCover({"youtube.com"})}, {}, "udp", 443
+        )
+        self.assertEqual(hit["outbound"], "block")
+        self.assertEqual(hit["remarks"], "阻断境外UDP443禁QUIC")
 
 
 class TestMergeGeositeAndOfflineBundle(unittest.TestCase):

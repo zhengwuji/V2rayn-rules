@@ -1,0 +1,5 @@
+# rules/personal-ad-allow.txt — 个人广告拦截防误杀白名单层（可选，默认为空）
+#
+# 默认构建不引入本文件；本地使用 `--include-personal` 时叠加到
+# custom-ad-allow.txt 之后（格式：domain:example.com 或 geosite:category）。
+# 个人私有条目只留在这里，不进入公开模板；与 custom-block.txt 互斥。

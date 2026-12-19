@@ -1,0 +1,20 @@
+# custom-ad-allow.txt — 广告拦截防误杀白名单（唯一源头）
+#
+# 维护方式：只改这个文件，不要在 v2rayN 界面里改。
+# 仓库里的这个文件才是不会丢的源头；改完提交后 CI 运行
+# scripts/build_routing.py 重新生成 v2rayN/*.json。
+#
+# 作用：这里列出的域名 / 分类在启用广告拦截的路由预设（智能分流、
+# 全局代理、仅代理被墙、极简AI开发）里以 direct 放行，规则名为
+# 「广告防误杀放行」，插在「广告与遥测拦截」之前；DNS 里同样先于
+# 广告拦截规则放行。
+#
+# 格式：每行一条，domain: 前缀表示普通域名，geosite: 前缀表示
+# loyalsoldier 规则集里的分类。# 开头为注释。
+#
+# 约束：与 custom-block.txt 互斥（同一条目同时放行和拦截时构建
+# 直接失败，fail-closed）。
+# 注：个人私有条目请维护在 rules/personal-ad-allow.txt，公共模板保持纯净；
+# 本地可用 `python3 scripts/build_routing.py --include-personal` 叠加个人层。
+#
+# 目前为空（只有注释）：空文件时所有预设里都不出现「广告防误杀放行」规则。

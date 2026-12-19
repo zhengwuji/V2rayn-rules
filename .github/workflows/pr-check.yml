@@ -39,6 +39,59 @@ jobs:
         run: python3 scripts/build_routing.py --check
         shell: bash
 
+      - name: Check workflow versions match versions.json
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          import re
+          from pathlib import Path
+
+          versions = json.loads(Path("versions.json").read_text(encoding="utf-8"))
+          expected = {
+              "XRAY_VERSION": versions["xray_version"],
+              "SINGBOX_VERSION": versions["singbox_version"],
+              "SINGBOX_SHA256": versions["singbox_sha256"],
+              "GEODAT2SRS_REF": versions["geodat2srs_ref"],
+          }
+          failed = False
+          for wf_name in ("build.yml", "health.yml"):
+              text = (Path(".github/workflows") / wf_name).read_text(encoding="utf-8")
+              # 常量式 env/赋值：出现就必须等于 versions.json。
+              for key, want in expected.items():
+                  for m in re.finditer(rf"^\s*(?:export\s+)?{key}\s*[:=]\s*(\S+)\s*$", text, re.M):
+                      got = m.group(1)
+                      if got != want:
+                          failed = True
+                          print(f"{wf_name} {key} 漂移: {got!r} != versions.json {want!r}")
+                      else:
+                          print(f"OK {wf_name} {key} = {got}")
+              # 注释/说明里的硬编码版本号也不得漂移。
+              for m in re.finditer(r"Xray\s+v?(\d+\.\d+\.\d+)", text):
+                  if m.group(1) != versions["xray_version"]:
+                      failed = True
+                      print(f"{wf_name} 注释 Xray 版本漂移: {m.group(1)} != {versions['xray_version']}")
+              for m in re.finditer(r"sing-box\s+v?(\d+\.\d+\.\d+)", text):
+                  if m.group(1) != versions["singbox_version"]:
+                      failed = True
+                      print(f"{wf_name} 注释 sing-box 版本漂移: {m.group(1)} != {versions['singbox_version']}")
+              for m in re.finditer(r"当前\s*(\d+\.\d+\.\d+)", text):
+                  if m.group(1) != versions["xray_version"]:
+                      failed = True
+                      print(f"{wf_name} 注释“当前”版本漂移: {m.group(1)} != {versions['xray_version']}")
+              if wf_name == "build.yml":
+                  if not re.search(r"^\s*XRAY_VERSION\s*:", text, re.M):
+                      failed = True
+                      print("build.yml 缺少 XRAY_VERSION 常量")
+              else:
+                  if "versions.json" not in text:
+                      failed = True
+                      print("health.yml 未动态读取 versions.json")
+          if failed:
+              raise SystemExit("workflow 版本与 versions.json 不一致")
+          print("workflow 版本与 versions.json 完全一致")
+          PYEOF
+        shell: bash
+
       - name: Run Python unit test suite
         run: python3 -m unittest discover -s tests -v
         shell: bash

@@ -37,6 +37,7 @@ jobs:
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/whitelist_noad.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/global.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/blacklist.json" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/lite_ai.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/v2ray.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/sing_box.json" \
             "https://raw.githubusercontent.com/${{ github.repository }}/main/v2rayN/dns_v2ray_normal.json" \
@@ -73,7 +74,8 @@ jobs:
 
       # O4 独立验证器：只读线上已发布产物（最新 Release 的 dat、
       # release 分支的 SRS、Raw 的路由 JSON），自己解析 dat、自己裁决。
-      # 先下载 Xray 26.11.9（同 build.yml 的做法，.dgst 校验）再传
+      # 先按 versions.json 的 xray_version（当前 26.11.9）下载 Xray（同
+      # build.yml 的做法，.dgst 校验）再传
       # --xray 做锚点抽查；下载失败时不降级跳过——health 失败就报警。
       - name: Download Xray for anchor spot-check
         run: |

@@ -23,7 +23,13 @@
       "finalOutboundTag": "direct",
       "remarks": "仅代理被墙",
       "url": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/blacklist.json"
+    },
+    {
+      "domainStrategy": "AsIs",
+      "finalOutboundTag": "direct",
+      "remarks": "极简AI开发",
+      "url": "https://raw.githubusercontent.com/zhengwuji/V2rayn-rules/main/v2rayN/lite_ai.json"
     }
   ],
-  "version": "Pro-v7"
+  "version": "Pro-v8"
 }

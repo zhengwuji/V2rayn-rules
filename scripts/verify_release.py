@@ -23,8 +23,9 @@
      rule-set-geoip/ 的文件清单，核对使用分类（动态收集）的 .srs 都在
      （其余分类只计数）；对使用分类的 .srs 用 Range 请求取前
      4 字节核对 SRS 魔数；
-  5. template 的 version 非空，且三项 url 指向的正是刚取到的
-     三个路由文件；manifest 哈希与实际文件一致。
+  5. template 的 version 非空，且全部五项（智能分流 / 智能分流-无广告 /
+      全局代理 / 仅代理被墙 / 极简AI开发）的 url 一一指向刚取到的
+      五个路由文件；manifest 哈希与实际文件一致。
   锚点抽查（可选 --xray）：给了就用线上 whitelist.json + 线上
   dat 跑 tests/anchors.json 的子集——只跑 domain: 条目锚点，
   不跑 resolve_to 与 IP 锚点，因为线上验证只关心“线上路由文件
@@ -59,6 +60,7 @@ ROUTING_FILES = (
     "whitelist_noad.json",
     "global.json",
     "blacklist.json",
+    "lite_ai.json",
 )
 DNS_FILES = ("dns_v2ray_normal.json", "dns_singbox_normal.json",
              "tun_singbox_dns.json")
@@ -688,20 +690,32 @@ def main() -> int:
             template = routing["template.json"]
             version = template.get("version")
             check("template version 非空", bool(version), f"version={version!r}")
-            check("template routingItems 为 3 项",
-                  len(template.get("routingItems", [])) == 3,
-                  f"实际 {len(template.get('routingItems', []))} 项")
+            routing_items = template.get("routingItems", [])
+            check("template routingItems 为 5 项",
+                  isinstance(routing_items, list) and len(routing_items) == 5,
+                  f"实际 {len(routing_items) if isinstance(routing_items, list) else routing_items} 项")
             want_urls = {
                 "智能分流": f"{raw_main}/whitelist.json",
+                "智能分流-无广告": f"{raw_main}/whitelist_noad.json",
                 "全局代理": f"{raw_main}/global.json",
                 "仅代理被墙": f"{raw_main}/blacklist.json",
+                "极简AI开发": f"{raw_main}/lite_ai.json",
             }
-            for item in template.get("routingItems", []):
+            seen_remarks = []
+            for item in routing_items if isinstance(routing_items, list) else []:
                 remarks = item.get("remarks")
+                seen_remarks.append(remarks)
                 if remarks in want_urls:
                     check(f"template {remarks} 的 url 指向线上路由文件",
                           item.get("url") == want_urls[remarks],
                           f"url={item.get('url')!r}")
+                else:
+                    check(f"template 备注 {remarks!r} 是已知预设", False,
+                          f"未知备注 {remarks!r}")
+            check("template 备注覆盖全部 5 个最新预设（无重复、无缺失）",
+                  len(seen_remarks) == len(want_urls)
+                  and set(seen_remarks) == set(want_urls),
+                  f"实际备注 {seen_remarks}")
             print(f"Release tag: {tag}，"
                   f"manifest built_at_utc={release_manifest.get('built_at_utc')}")
 

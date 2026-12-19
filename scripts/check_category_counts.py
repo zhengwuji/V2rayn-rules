@@ -104,7 +104,8 @@ def collect_category_directions(
     """
     out: dict[str, dict[str, set[str]]] = {"geosite": {}, "geoip": {}}
     v2rayn = repo / "v2rayN"
-    for fname in ("whitelist.json", "whitelist_noad.json", "global.json", "blacklist.json"):
+    for fname in ("whitelist.json", "whitelist_noad.json", "global.json",
+                  "blacklist.json", "lite_ai.json"):
         path = v2rayn / fname
         if not path.is_file():
             continue

@@ -19,20 +19,20 @@ v2rayN 自带的默认「绕过大陆」规则比较基础，日常用有几个�
 
 这个仓库在**保留 v2rayN 原版基础规则（局域网、国内公共 DNS、UDP 443 阻断）**的前提下，做了针对性增强：
 
-| 对比项 | v2rayN 默认规则 | 本仓库（Pro-v7-智能分流） |
+| 对比项 | v2rayN 默认规则 | 本仓库（Pro-v8-智能分流） |
 |---|---|---|
-| **广告与隐私拦截** | 无 | 拦截 `geosite:category-ads-all` + `geosite:category-telemetry`（IPv4/IPv6 双栈）；另附**无广告版预设**一键切换 |
-| **BT/PT 防泄露** | 无 | 主力模式前置 `bittorrent` 协议直连，避免偷跑代理流量与 VPS DMCA 风险 |
-| **内网与组网保护** | 仅基础局域网 | 全预设直连 Tailscale/CGNAT（`100.64.0.0/10`、`fd7a:115c:a1e0::/48`）及 `.ts.net`/`.local`/`.lan`/`.home.arpa` |
-| **系统更新与游戏 CDN** | 易误走代理 | Windows/Apple 更新（`win-update`/`apple-update`）及 Steam/Epic 下载 CDN 直连，**商店与外服联机仍走代理** |
-| **QUIC / HTTP/3** | 全局阻断或无 | 仅阻断境外 UDP 443，**放行国内站点与局域网 HTTP/3 加速** |
+| **广告与隐私拦截** | 无 | 拦截 `geosite:category-ads-all` + `geosite:category-telemetry`（IPv4/IPv6 双栈）；支持 **`custom-ad-allow.txt` 防误杀白名单**，另附**无广告版预设**一键切换 |
+| **BT/PT 防泄露** | 无 | 主力、全局、仅代理被墙与极简AI开发**全预设**前置 `bittorrent` 协议直连，避免偷跑代理流量与 VPS DMCA 风险 |
+| **内网与组网保护** | 仅基础局域网 | 全预设直连 Tailscale/CGNAT（`100.64.0.0/10`、`fd7a:115c:a1e0::/48`）及 `.ts.net`/`.local`/`.lan`/`.home.arpa`；自定义 DNS 同步前置本地解析防泄露 |
+| **系统更新与游戏 CDN** | 易误走代理 | Windows/Apple 更新（`win-update`/`apple-update`）及 Steam/Epic/Battle.net/Riot/Origin 下载 CDN 直连，**商店与外服联机仍走代理** |
+| **QUIC / HTTP/3** | 全局阻断或无 | 主力模式仅精确阻断已知境外域名（`google`/`geolocation-!cn`）UDP 443，**放行国内、内网与纯 IP HTTP/3 加速** |
 | **规则顺序** | `geoip:cn` 在 `geosite:cn` 前 | **域名规则全部在前，IP 规则在后**，命中名单直接放行，不触发多余解析 |
 | **国内域名补全** | 仅靠 `geosite:cn` | 补齐 `.cn`、`apple-cn`、`google-cn`、Windows 连通性检测及精选国内高频站直连 |
 | **境外、AI 与开发服务** | 仅 `geosite:google` 显式代理 | 智能分流全量代理 `geolocation-!cn`；**仅代理被墙模式补齐 AI（`category-ai-!cn`）、开发（GitHub/Docker/npm/PyPI）与主流流媒体** |
 | **未知域名** | 不解析或直接落入兜底代理 | 域名未命中时才经**代理 DoH** 解析，按 IP 再判：`geoip:cn` 直连，其余代理 |
 | **双内核与冷启动** | 需自行折腾转换 | 同时提供 `.dat`（Xray）、`.srs`（sing-box）与**离线冷启动整合包** |
 
-> 提供四套预设：「Pro-v7-智能分流」「Pro-v7-智能分流-无广告」「Pro-v7-全局代理」「Pro-v7-仅代理被墙」，公开模板不含任何私人域名，保持纯净通用。
+> 提供五套预设：「Pro-v8-智能分流」「Pro-v8-智能分流-无广告」「Pro-v8-全局代理」「Pro-v8-仅代理被墙」「Pro-v8-极简AI开发」，公开模板不含任何私人域名，保持纯净通用。
 
 ---
 
@@ -63,12 +63,12 @@ v2rayN 自带的默认「绕过大陆」规则比较基础，日常用有几个�
 
 2. **一键导入并启用新规则**
    - 点击主界面顶部菜单 **设置 → 路由设置**。
-   - 点击窗口左上角的 **一键导入规则集**，下方「预定义规则集列表」里会多出四套 `Pro-v7-` 开头的规则。
-   - 在列表最左侧，**勾选 `Pro-v7-智能分流` 前面的复选框**（把原来默认的 `V4-绕过大陆` 或旧版取消勾选即可）。
+   - 点击窗口左上角的 **一键导入规则集**，下方「预定义规则集列表」里会多出五套 `Pro-v8-` 开头的规则。
+   - 在列表最左侧，**勾选 `Pro-v8-智能分流` 前面的复选框**（把原来默认的 `V4-绕过大陆` 或旧版取消勾选即可）。
 
 3. **检查顶部两个「域名解析策略」下拉框**
    - **第一行「域名解析策略」**：点击下拉框，选择 **`IPOnDemand`**。
-     > 无论你是用 Xray 还是 sing-box / TUN 模式，日常用「Pro-v7-智能分流」或「Pro-v7-智能分流-无广告」都选 **`IPOnDemand`**；只有以后切换成「Pro-v7-仅代理被墙」时，才改回 `AsIs`。
+     > 无论你是用 Xray 还是 sing-box / TUN 模式，日常用「Pro-v8-智能分流」或「Pro-v8-智能分流-无广告」都选 **`IPOnDemand`**；切换成「Pro-v8-仅代理被墙」或「Pro-v8-极简AI开发」时，改回 `AsIs`。
    - **第二行「sing-box 域名解析策略」**：**保持空白（默认）不要选**。
      > 这个框是用来控制 IPv4 / IPv6 优先级的（没有 `IPOnDemand` 选项），留空即可；如果确定你的节点不支持 IPv6，可以选 `prefer_ipv4`。
    - 最后点击窗口右下角 **确定** 保存路由设置。
@@ -80,14 +80,15 @@ v2rayN 自带的默认「绕过大陆」规则比较基础，日常用有几个�
 
 ---
 
-## 四套路由预设
+## 五套路由预设
 
 | 预设名称 | 解析策略 | 兜底出口 | 规则数 | 适用场景 |
 |---|---|:---:|:---:|---|
-| **Pro-v7-智能分流** | `IPOnDemand` | 代理 | 19 | **日常主力**：广告/遥测拦截、BT 直连、组网保护、系统更新与游戏 CDN 直连、放行国内 QUIC、国内直连、境外代理、未知域名按 IP 再判 |
-| **Pro-v7-智能分流-无广告** | `IPOnDemand` | 代理 | 18 | 与主力完全一致，但**关闭广告与遥测拦截**，适合银行页、电商领券或排查误杀时一键切换 |
-| **Pro-v7-全局代理** | `AsIs` | 代理 | 6 | 除广告/遥测拦截与局域网/组网直连外，全部走代理（含 UDP 443 / QUIC） |
-| **Pro-v7-仅代理被墙** | `AsIs` | 直连 | 18 | 仅被墙域名、Google、**AI 服务**、**海外开发服务（GitHub/Docker/npm/PyPI）**与**流媒体/通讯（Netflix/Disney/Spotify/TikTok/Telegram）**走代理，其余直连 |
+| **Pro-v8-智能分流** | `IPOnDemand` | 代理 | 19 | **日常主力**：广告/遥测拦截（支持防误杀白名单）、BT 直连、组网保护、系统更新与游戏 CDN 直连、精确阻断境外已知域名 QUIC、国内直连、境外代理、未知域名按 IP 再判 |
+| **Pro-v8-智能分流-无广告** | `IPOnDemand` | 代理 | 18 | 与主力完全一致，但**关闭广告与遥测拦截**，适合银行页、电商领券或排查误杀时一键切换 |
+| **Pro-v8-全局代理** | `AsIs` | 代理 | 7 | 除广告/遥测拦截、`bittorrent` 直连与局域网/组网直连外，全部走代理（含 UDP 443 / QUIC） |
+| **Pro-v8-仅代理被墙** | `AsIs` | 直连 | 18 | 仅被墙域名、Google、**AI 服务**、**海外开发服务（GitHub/Docker/npm/PyPI）**与**流媒体/通讯（Netflix/Disney/Spotify/TikTok/Telegram）**走代理，其余直连 |
+| **Pro-v8-极简AI开发** | `AsIs` | 直连 | 10 | **低开销直连优先**：除广告拦截、BT/局域网/组网直连外，仅 AI（`category-ai-!cn`）、GitHub、Docker、npm、PyPI、Google 与手动代理走代理 |
 
 > **小提示**：路由模板（`template.json`）本身不会随 Geo 自动重导。以后如果模板规则有大版本升级，再点一次「一键导入规则集」并删掉旧版条目即可；日常规则数据（`.dat` / `.srs`）每天都会自动同步。
 
@@ -109,19 +110,19 @@ flowchart LR
 
 ### 关于 DNS 与防泄露
 - **不用启用自定义 DNS**：保持 v2rayN 默认的「简易 DNS」即可。在「DNS 基础设置」里填好直连 DNS（如 `223.5.5.5` / `119.29.29.29`）和远程 DoH（如 `https://cloudflare-dns.com/dns-query`），可参考 [`v2rayN/simple_dns.json`](v2rayN/simple_dns.json)；直连走国内、代理和未知域名走远程 DoH（经代理出站）。
-- 仓库 `v2rayN/` 目录下的自定义 DNS JSON（`dns_v2ray_normal.json` / `dns_singbox_normal.json`）已确保手动直连排在 `geolocation-!cn` 之前且不带 `expectIPs`、sing-box 规则拆条无隐式合并依赖、Bootstrap DNS 改用国内 `223.5.5.5`。普通用户无需手动折腾。
+- 仓库 `v2rayN/` 目录下的自定义 DNS JSON（`dns_v2ray_normal.json` / `dns_singbox_normal.json` / `tun_singbox_dns.json`）已前置 `geosite:private` 与组网后缀本地解析（防内网域名泄露），升级 sing-box `local` 为阿里 DoH（`223.5.5.5`，TUN 模式启用 `reverse_mapping: true` 与 `cache_capacity: 4096`），并移除 `win-update`/`apple-update` 的强制 `expectIPs: ["geoip:cn"]`。普通用户无需手动折腾。
 - **测漏自检**：连上代理后打开 [BrowserLeaks](https://browserleaks.com/dns)、[ipleak.net](https://ipleak.net) 或 [DNS Leak Test](https://www.dnsleaktest.com)，只要结果里不出现你本地的宽带运营商或路由器 IP 即为正常。
 
-### 规则匹配顺序（Pro-v7-智能分流 19 条）
+### 规则匹配顺序（Pro-v8-智能分流 19 条）
 规则从上到下依次匹配，先命中先执行：
 
-1. **拦截与 BT 保护**：`geosite:category-ads-all` + `geosite:category-telemetry`（广告与遥测拦截） → `bittorrent` 协议直连（防代理偷跑与 DMCA）
-2. **直连（域名，保留国内 HTTP/3 加速）**：`geosite:private` + 组网后缀（`.ts.net`/`.local`/`.lan`/`.home.arpa`） → 手动直连 → 手动代理（插在 `geosite:cn` 前，确保如 `ip.cn` 翻代理） → 中国公共 DNS 域名 → 系统更新（`win-update`/`apple-update`） → 游戏下载 CDN（Steam/Epic 国内 CDN） → `geosite:cn` → `geosite:tld-cn`（`.cn`） → `geosite:apple-cn`、`geosite:google-cn`
-3. **境外 QUIC 阻断与代理（域名）**：阻断境外 UDP 443（禁 QUIC） → `geosite:google`、`geosite:geolocation-!cn`
+1. **拦截与 BT 保护**：（可选 `custom-ad-allow.txt` 防误杀放行） → `geosite:category-ads-all` + `geosite:category-telemetry`（广告与遥测拦截） → `bittorrent` 协议直连（防代理偷跑与 DMCA）
+2. **直连（域名，保留国内与内网 HTTP/3 加速）**：`geosite:private` + 组网后缀（`.ts.net`/`.local`/`.lan`/`.home.arpa`） → 手动直连 → 手动代理（插在 `geosite:cn` 前，确保如 `ip.cn` 翻代理） → 中国公共 DNS 域名 → 系统更新（`win-update`/`apple-update`） → 游戏下载 CDN（Steam/Epic/Battle.net/Riot/Origin 国内 CDN） → `geosite:cn` → `geosite:tld-cn`（`.cn`） → `geosite:apple-cn`、`geosite:google-cn`
+3. **境外 QUIC 精确阻断与代理（域名）**：阻断已知境外域名（`geosite:google`、`geosite:geolocation-!cn`）UDP 443 → `geosite:google`、`geosite:geolocation-!cn`
 4. **直连（IP）**：`geoip:private` → 组网 IP（`100.64.0.0/10`、`fd7a:115c:a1e0::/48`） → 中国公共 DNS（35 个 IP） → **`geoip:cn`**（未知域名走到这里才触发解析）
 5. **兜底**：其余全部走代理（`0-65535` TCP/UDP）
 
-> **广告拦截误杀排查**：若个别国内电商领券、银行页或 App 回调被误拦，可直接切换到 **`Pro-v7-智能分流-无广告`** 预设，或在本地运行 `python3 scripts/diagnose.py <域名>` 定位后加入 `custom-direct.txt` 放行。
+> **广告拦截误杀排查**：若个别国内电商领券、银行页或 App 回调被误拦，可直接切换到 **`Pro-v8-智能分流-无广告`** 预设，或运行 `python3 scripts/diagnose.py <域名> --check-dns --export-rule ad-allow` 一键加入防误杀白名单（或 `--export-rule direct` 放行）。
 
 ---
 
@@ -152,7 +153,7 @@ flowchart LR
 
 - **构建频率**：`.github/workflows/build.yml` 每天 **09:07（北京时间）** 定时运行，上游有更新才发版，无变化自动跳过；只保留最近 10 个 Release，防止仓库臃肿。
 - **发布前门禁**：
-  - **双核心实测**：下载锁定版本的真实 `Xray` 与 `sing-box` 二进制（校验官方 `.dgst` / SHA256），跑通三套路由配置检查、`sing-box` 实际启动冒烟测试，以及具体域名/IP 的路由锚点断言（`tests/anchors.json`）。
+  - **双核心实测**：下载锁定版本的真实 `Xray` 与 `sing-box` 二进制（校验官方 `.dgst` / SHA256），跑通全部五套路由配置检查、`sing-box` 实际启动冒烟测试，以及具体域名/IP 的路由锚点断言（`tests/anchors.json`）。
   - **防上游翻车**：`check_category_counts.py` 逐条核对被减条目是否仍由新版覆盖承接，真正无人承接的丢失超过 10 条才拦；使用中的分类归零或消失即失败；扩张只提示。
   - **外部交叉验证**：每次构建拉取 `v2fly`、`felixonmars`、`ACL4SSR` 三张表对比缺口，输出至 [`crosscheck-report.md`](crosscheck-report.md) 供人工参考，不盲目自动合并。
 - **持续巡检**：`health.yml` 每周一 10:00 用零依赖脚本 `verify_release.py` 对线上所有下载链接、`manifest.json` 和核心可用性做独立复核；`keepalive.yml` 防止仓库长期无提交导致定时任务被 GitHub 停用。
@@ -161,11 +162,11 @@ flowchart LR
 
 | 路径 | 说明 |
 |---|---|
-| `v2rayN/template.json`、`whitelist.json`、`whitelist_noad.json`、`global.json`、`blacklist.json`、`simple_dns.json` | 路由模板、四套预设与简易 DNS 参考（由脚本生成，勿手改） |
-| `custom-direct.txt`、`custom-proxy.txt`、`custom-block.txt` | 公共通用手动规则源头；维护者个人私域规则独立在 `rules/personal-*.txt`（构建加 `--include-personal` 可叠加） |
+| `v2rayN/template.json`、`whitelist.json`、`whitelist_noad.json`、`global.json`、`blacklist.json`、`lite_ai.json`、`simple_dns.json` | 路由模板、五套预设与简易 DNS 参考（由脚本生成，勿手改） |
+| `custom-direct.txt`、`custom-proxy.txt`、`custom-block.txt`、`custom-ad-allow.txt` | 公共通用手动规则与广告防误杀白名单源头；维护者个人私域规则独立在 `rules/personal-*.txt`（构建加 `--include-personal` 可叠加） |
 | `crosscheck-ignore.txt`、`rules/complement-registry.json`、`versions.json` | 交叉验证忽略清单、C1/C2 补集登记表与锁定工具版本单源配置 |
-| `scripts/` | 路由生成、双核心/Mock DNS 校验、锚点测试、同方向防缩水守卫、Protobuf 无损合并（`merge_geosite.py`）、离线打包（`build_offline_bundle.py`）与分流诊断（`diagnose.py`） |
-| `tests/` | 路由锚点夹具（`anchors.json`）与零依赖 Python 单元测试套件（`test_scripts.py`） |
+| `scripts/` | 路由生成、双核心/Mock DNS 校验、锚点测试、同方向防缩水守卫、Protobuf 无损合并（`merge_geosite.py`）、离线打包（`build_offline_bundle.py`）、分流诊断（`diagnose.py`）、性能基准（`benchmark_rules.py`）、多客户端导出（`export_clients.py`）、Windows 一键更新/回滚（`update_v2rayn.ps1`）与缺口 Issue 草稿（`crosscheck_issue_draft.py`） |
+| `tests/` | 路由锚点夹具（`anchors.json`）与零依赖 Python 单元测试套件（`test_scripts.py`、`test_new_tools.py`） |
 | `sources.txt` | 构建依赖的全部上游地址白名单 |
 
 <details>

@@ -264,6 +264,56 @@
       "expect": "direct",
       "routing": "global",
       "note": "全局代理组网后缀直连锚点"
+    },
+    {
+      "domain": "cursor.sh",
+      "expect": "proxy",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设 AI 分类代理锚点：category-ai-!cn 判代理"
+    },
+    {
+      "domain": "github.com",
+      "expect": "proxy",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设海外开发服务代理锚点：geosite:github 判代理"
+    },
+    {
+      "domain": "google.com",
+      "expect": "proxy",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设 Google 代理锚点：geosite:google 判代理"
+    },
+    {
+      "domain": "baidu.com",
+      "expect": "direct",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设其余全部直连锚点：未命中 AI/开发服务集合，兜底直连"
+    },
+    {
+      "domain": "quantserve.com",
+      "expect": "block",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设广告拦截锚点：category-ads-all 仍拦截"
+    },
+    {
+      "domain": "bittorrent",
+      "expect": "direct",
+      "kind": "bittorrent",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设 BT 防泄露锚点：bittorrent 协议直连"
+    },
+    {
+      "domain": "myhost.ts.net",
+      "expect": "direct",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设组网后缀直连锚点"
+    },
+    {
+      "domain": "100.64.0.1",
+      "expect": "direct",
+      "kind": "ip",
+      "routing": "lite_ai",
+      "note": "极简AI开发预设 Tailscale / CGNAT 组网 IP 直连锚点"
     }
   ]
 }

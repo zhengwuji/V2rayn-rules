@@ -1,0 +1,118 @@
+[
+  {
+    "outboundTag": "block",
+    "enabled": true,
+    "remarks": "广告与遥测拦截",
+    "domain": [
+      "geosite:category-ads-all",
+      "geosite:category-telemetry"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "bittorrent直连",
+    "protocol": [
+      "bittorrent"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "局域网域名直连",
+    "domain": [
+      "geosite:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "组网与内网后缀直连",
+    "domain": [
+      "domain:ts.net",
+      "domain:local",
+      "domain:lan",
+      "domain:home.arpa",
+      "domain:localdomain",
+      "domain:internal",
+      "domain:intranet"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "手动直连",
+    "domain": [
+      "domain:taobao.com",
+      "domain:linuxdo.org",
+      "domain:miuirom.org",
+      "domain:chaipip.com",
+      "domain:lizhi.io",
+      "domain:longbridgehk.com",
+      "domain:chinaplay.store",
+      "domain:letitfly.me",
+      "domain:galaxymacau.com",
+      "domain:lebo.top",
+      "domain:msftconnecttest.com",
+      "domain:msftncsi.com",
+      "domain:acfun.tv",
+      "domain:element-plus.org",
+      "domain:longbridgeapp.com",
+      "domain:cnbetacdn.com",
+      "domain:fir.im",
+      "domain:123cha.com",
+      "domain:dytt8.net",
+      "domain:cn163.net",
+      "domain:ixdzs.com",
+      "domain:mpyit.com"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "手动代理",
+    "domain": [
+      "domain:ip.cn",
+      "geosite:meta",
+      "geosite:binance"
+    ]
+  },
+  {
+    "outboundTag": "proxy",
+    "enabled": true,
+    "remarks": "AI 与海外开发服务代理",
+    "domain": [
+      "geosite:category-ai-!cn",
+      "geosite:github",
+      "geosite:docker",
+      "geosite:npmjs",
+      "domain:pypi.org",
+      "domain:files.pythonhosted.org",
+      "geosite:google"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "局域网IP直连",
+    "ip": [
+      "geoip:private"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "组网IP直连",
+    "ip": [
+      "100.64.0.0/10",
+      "fd7a:115c:a1e0::/48"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
+    "remarks": "其余全部直连",
+    "port": "0-65535",
+    "network": "tcp,udp"
+  }
+]

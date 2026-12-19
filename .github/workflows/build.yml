@@ -1,7 +1,8 @@
 # 每日同步上游 loyalsoldier/v2ray-rules-dat，镜像 geoip.dat / geosite.dat，
 # 转 sing-box .srs，真实核心校验通过后，先推 release 分支、验完一致性
 # 再发布 Release。上游没变就跳过发布，不做 CDN 刷新（只走 GitHub Raw）。
-# 版本全部写死：Xray 26.11.9、sing-box 1.14.8、geodat2srs 锁定 commit。
+# 版本写死在 env 块（Xray 26.11.9、sing-box 1.14.8、geodat2srs 锁定 commit），
+# 必须与 versions.json 完全一致；pr-check.yml 有 Python 断言守卫版本漂移。
 # Actions 全部 pin 到 commit SHA（见下面各 uses 行的 # vX.Y 注释），
 # 以后升级 Action 要手动换 SHA。
 # 路由 JSON 由 build_routing.py 在构建里重新生成：custom 改了，
@@ -161,6 +162,27 @@ jobs:
           sha256sum -c geosite.dat.sha256sum
         shell: bash
 
+      # 补集闭环：registry 里 complements 非空时把补集并入 geosite.dat，
+      # 后续 SRS 生成 / 交叉验证 / 分类守卫 / 打包全部使用合并后的 dat；
+      # 为空时只做 --verify-only 无损往返自检，不写文件。
+      - name: Merge geosite complements (if any)
+        run: |
+          mkdir -p ./tmp
+          COMPLEMENTS=$(python3 -c "import json; print(sum(1 for c in json.load(open('rules/complement-registry.json', encoding='utf-8')).get('complements', []) if c.get('enabled', True)))")
+          if [ "$COMPLEMENTS" != "0" ]; then
+            echo "补集登记表非空（$COMPLEMENTS 条启用），合并进 geosite.dat"
+            python3 scripts/merge_geosite.py --in ./publish/geosite.dat --registry rules/complement-registry.json --out ./tmp/geosite.merged.dat
+            mv ./tmp/geosite.merged.dat ./publish/geosite.dat
+            NEW_HASH=$(sha256sum ./publish/geosite.dat | awk '{print $1}')
+            awk -v h="$NEW_HASH" 'NR==1{$1=h} {print}' ./publish/geosite.dat.sha256sum > ./tmp/geosite.dat.sha256sum
+            mv ./tmp/geosite.dat.sha256sum ./publish/geosite.dat.sha256sum
+            cd ./publish && sha256sum -c geosite.dat.sha256sum
+          else
+            echo "补集登记表为空，仅做无损自检"
+            python3 scripts/merge_geosite.py --in ./publish/geosite.dat --verify-only
+          fi
+        shell: bash
+
       # 先生成路由 JSON 再算 build_hash：custom 改了但路由 JSON 没重新
       # 生成时，build_hash 必须按新内容算，否则跳过判断会误判为“没变”。
       - name: Generate routing JSON
@@ -274,7 +296,7 @@ jobs:
 
       # O2 锚点断言：真实核心校验之后跑。锚点验的是本次构建的产物，
       # 不发布就不用验，所以仍带 if: SKIP_PUBLISH != 'true'。
-      # 三套路由各一次：whitelist、global、blacklist。
+      # 五套路由各一次：whitelist、whitelist_noad、global、blacklist、lite_ai。
       - name: Check routing anchors with real Xray
         if: env.SKIP_PUBLISH != 'true'
         run: |
@@ -282,6 +304,7 @@ jobs:
           python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing whitelist_noad
           python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing global
           python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing blacklist
+          python3 scripts/check_anchors.py --xray ./tools/xray --asset-dir ./publish --routing lite_ai
         shell: bash
 
       # O3 分类条目数实质守卫：先算当前条目数，再和上一版 manifest 比对。

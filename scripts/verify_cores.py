@@ -92,6 +92,7 @@ ROUTING_FILES = (
     "whitelist_noad.json",
     "global.json",
     "blacklist.json",
+    "lite_ai.json",
 )
 SINGBOX_DNS_FILES = ("dns_singbox_normal.json", "tun_singbox_dns.json")
 

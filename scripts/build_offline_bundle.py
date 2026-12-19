@@ -12,7 +12,7 @@
     bin/manifest.json（若存在）
     bin/srss/geoip-*.srs（按路由/DNS 实际引用动态打包）
     bin/srss/geosite-*.srs
-    v2rayN/*.json（三套路由、模板、DNS 预设）
+    v2rayN/*.json（五套路由、模板、DNS 预设）
 
 用法：
   python3 scripts/build_offline_bundle.py \

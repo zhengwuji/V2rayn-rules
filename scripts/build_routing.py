@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""从 custom-direct.txt / custom-proxy.txt / custom-block.txt 生成 v2rayN 路由 JSON。
+"""从 custom-direct.txt / custom-proxy.txt / custom-block.txt / custom-ad-allow.txt 生成 v2rayN 路由 JSON。
 
-唯一源头是仓库根目录的三个 custom 文件；v2rayN/*.json 全部由
+唯一源头是仓库根目录的四个 custom 文件；v2rayN/*.json 全部由
 本脚本生成，禁止手改。生成是确定性的：同一份输入两次运行
-输出逐字节相同。手动拦截（custom-block.txt）非空时，在三套路由里
+输出逐字节相同。手动拦截（custom-block.txt）非空时，在路由里
 都插在广告拦截之后、局域网规则之前；空文件时不出现该规则。
+广告防误杀放行（custom-ad-allow.txt）非空时，在启用广告拦截的预设里
+以 direct 输出插在「广告与遥测拦截」之前，并同步插在 DNS 广告拦截之前；
+它与 custom-block.txt 互斥（同一域名同时放行和拦截直接报错）。
 
 DNS 也由本脚本生成（dns_v2ray_normal.json、dns_singbox_normal.json、
 tun_singbox_dns.json），手动直连/代理域名同步进 DNS 分流：手动代理
@@ -96,7 +99,7 @@ FORBIDDEN_EXACT = {"geosite:adobe", "domain:adobe"}
 # 路由模板版本兜底值：只有读不到已提交的 template.json、或其
 # 版本号格式不是 Pro-v+数字也不是旧格式 CN+数字时才用。正常情况
 # 版本号按内容自动升版，见 resolve_template_version()。
-TEMPLATE_VERSION = "Pro-v5"
+TEMPLATE_VERSION = "Pro-v8"
 VERSION_RE = re.compile(r"^Pro-v(\d+)$")
 # 旧格式：2026-12-10 改名前用的 CNvN。已提交版本是旧格式时，
 # 只转格式不加一（CNv5→Pro-v5）；改名是一次性衔接，之后不再出现。
@@ -124,6 +127,12 @@ TEMPLATE_ITEMS = [
     {
         "remarks": "仅代理被墙",
         "file": "blacklist.json",
+        "domainStrategy": "AsIs",
+        "finalOutboundTag": "direct",
+    },
+    {
+        "remarks": "极简AI开发",
+        "file": "lite_ai.json",
         "domainStrategy": "AsIs",
         "finalOutboundTag": "direct",
     },
@@ -167,6 +176,32 @@ GAME_CDN_DIRECT_DOMAINS = [
     "domain:steamchina.com",
     "domain:epicgames-download1-1251447533.file.myqcloud.com",
     "domain:cdn1-epicgames-1251447533.file.myqcloud.com",
+    # Battle.net 下载 CDN（暴雪下载器分发；商店/登录/联机域名不在其中）
+    "domain:blzddist1-a.akamaihd.net",
+    "domain:blzddist2-a.akamaihd.net",
+    "domain:blizzard.vo.llnwd.net",
+    "domain:level3.blizzard.com",
+    # EA / Origin 下载 CDN
+    "domain:origin-a.akamaihd.net",
+    "domain:eaassets-a.akamaihd.net",
+    # Riot 下载 CDN（LoL / VALORANT 补丁分发）
+    "domain:lol.dyn.riotcdn.net",
+    "domain:lol.secure.dyn.riotcdn.net",
+    "domain:valorant.dyn.riotcdn.net",
+    "domain:valorant.secure.dyn.riotcdn.net",
+    # 注：Ubisoft 下载 CDN 的域名归属未逐项核实，为避免误伤商店/登录/
+    # 联机服务暂不加入；确认后在此追加并同步 tests/anchors.json。
+]
+
+# 极简 AI 开发预设的海外开发服务代理集合（上游分类名须与 geosite.dat 一致：npmjs，PyPI 无独立分类走显式域名）。
+LITE_AI_PROXY_GEOSITE = [
+    "geosite:category-ai-!cn",
+    "geosite:github",
+    "geosite:docker",
+    "geosite:npmjs",
+    "domain:pypi.org",
+    "domain:files.pythonhosted.org",
+    "geosite:google",
 ]
 
 # 黑名单（仅代理被墙）补充：海外高频开发服务与流媒体/通讯
@@ -340,9 +375,16 @@ DNS_XRAY_DOMESTIC_GEOSITE = [
     "geosite:tld-cn",
     "geosite:apple-cn",
     "geosite:google-cn",
+]
+# 系统更新分类不再与国内常规分类一起绑定 expectIPs: ["geoip:cn"] + skipFallback：
+# win-update / apple-update 会命中海外 Akamai / Edgecast CDN，强过滤会解析异常。
+# 拆成独立的国内 DNS 条目（不带 expectIPs、不带 skipFallback）。
+DNS_XRAY_UPDATE_GEOSITE = [
     "geosite:win-update",
     "geosite:apple-update",
 ]
+# 内网 / 组网域名：geosite:private 与组网后缀，走本地 DNS，且不加 expectIPs。
+DNS_LOCAL_DOMAINS = ["geosite:private"] + list(LAN_EXTRA_DOMAINS)
 
 # C4：v2rayN 简易 DNS 预设（v2rayN/simple_dns.json），供手动参考或导入。
 SIMPLE_DNS_PRESET = {
@@ -355,11 +397,10 @@ SIMPLE_DNS_PRESET = {
     "fakeIP": False,
 }
 
-# sing-box DNS（dns_singbox_normal.json 与 tun_singbox_dns.json，
-# 两份内容相同）的固定部分：remote（1.1.1.1 DoH，经 proxy 出站）
-# 与 local（223.5.5.5 UDP）。TUN 与普通模式共用同一份 DNS
-# （见 build_dns_singbox），没有针对 TUN 的特殊适配。
-# 国内本地规则原有的四个 rule_set 词干。
+# sing-box DNS（dns_singbox_normal.json 与 tun_singbox_dns.json）的固定部分：
+# remote（1.1.1.1 DoH，经 proxy 出站）与 local（223.5.5.5 DoH，IP 直连）。
+# local 用 IP 形式的 DoH 端点，无需再解析域名引导，避免自举死循环。
+# TUN 模式额外启用 reverse_mapping（见 build_dns_singbox(tun=True)）。
 DNS_SINGBOX_SERVERS = [
     {
         "type": "https",
@@ -372,9 +413,12 @@ DNS_SINGBOX_SERVERS = [
         "detour": "proxy",
     },
     {
-        "type": "udp",
+        "type": "https",
         "tag": "local",
         "server": "223.5.5.5",
+        "server_port": 443,
+        "path": "/dns-query",
+        "tls": {"enabled": True, "server_name": "dns.alidns.com"},
     },
 ]
 DNS_SINGBOX_DOMESTIC_RULE_SETS = [
@@ -445,11 +489,22 @@ def load_layered_custom(base_path: Path, personal_path: Path | None,
     return entries
 
 
+def _ad_allow_rule(ad_allow: list[str] | None) -> dict | None:
+    """广告防误杀放行规则：仅当 custom-ad-allow.txt 非空时产出。"""
+    if not ad_allow:
+        return None
+    return rule("direct", "广告防误杀放行", domain=list(ad_allow))
+
+
 def build_whitelist(direct: list[str], proxy: list[str],
                     block: list[str] | None = None,
-                    include_ads: bool = True) -> list[dict]:
+                    include_ads: bool = True,
+                    ad_allow: list[str] | None = None) -> list[dict]:
     rules: list[dict] = []
     if include_ads:
+        ad_rule = _ad_allow_rule(ad_allow)
+        if ad_rule is not None:
+            rules.append(ad_rule)
         rules.append(rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)))
     if block:
         rules.append(rule("block", "手动拦截", domain=list(block)))
@@ -466,7 +521,11 @@ def build_whitelist(direct: list[str], proxy: list[str],
         rule("direct", ".cn域名直连", domain=["geosite:tld-cn"]),
         rule("direct", "Apple/Google中国节点直连",
              domain=["geosite:apple-cn", "geosite:google-cn"]),
-        rule("block", "阻断境外UDP443禁QUIC", port="443", network="udp"),
+        # 仅阻断已知境外域名的 UDP 443（禁 QUIC），既保持“域名规则全部在前、IP 规则在后”
+        # 不触发多余 DNS 解析，又绝不误拦国内 / 局域网 / Tailscale 域名或纯 IP 的 HTTP/3。
+        rule("block", "阻断境外UDP443禁QUIC",
+             port="443", network="udp",
+             domain=["geosite:google", "geosite:geolocation-!cn"]),
         rule("proxy", "境外域名代理",
              domain=["geosite:google", "geosite:geolocation-!cn"]),
         rule("direct", "局域网IP直连", ip=["geoip:private"]),
@@ -478,13 +537,18 @@ def build_whitelist(direct: list[str], proxy: list[str],
     return rules
 
 
-def build_global(block: list[str] | None = None) -> list[dict]:
-    rules = [
-        rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)),
-    ]
+def build_global(block: list[str] | None = None,
+                 ad_allow: list[str] | None = None) -> list[dict]:
+    rules: list[dict] = []
+    ad_rule = _ad_allow_rule(ad_allow)
+    if ad_rule is not None:
+        rules.append(ad_rule)
+    rules.append(rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)))
     if block:
         rules.append(rule("block", "手动拦截", domain=list(block)))
     rules += [
+        # 全局模式也直连 BT：避免 BT 流量经代理偷跑与 DMCA 风险。
+        rule("direct", "bittorrent直连", protocol=["bittorrent"]),
         rule("direct", "局域网域名直连", domain=["geosite:private"]),
         rule("direct", "组网与内网后缀直连", domain=list(LAN_EXTRA_DOMAINS)),
         rule("direct", "局域网IP直连", ip=["geoip:private"]),
@@ -494,11 +558,15 @@ def build_global(block: list[str] | None = None) -> list[dict]:
     return rules
 
 
-def build_blacklist(block: list[str] | None = None) -> list[dict]:
-    rules = [
+def build_blacklist(block: list[str] | None = None,
+                    ad_allow: list[str] | None = None) -> list[dict]:
+    rules: list[dict] = [
         rule("direct", "bittorrent直连", protocol=["bittorrent"]),
-        rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)),
     ]
+    ad_rule = _ad_allow_rule(ad_allow)
+    if ad_rule is not None:
+        rules.append(ad_rule)
+    rules.append(rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)))
     if block:
         rules.append(rule("block", "手动拦截", domain=list(block)))
     rules += [
@@ -508,11 +576,12 @@ def build_blacklist(block: list[str] | None = None) -> list[dict]:
         rule("proxy", "海外开发服务代理", domain=list(BLACKLIST_DEV_GEOSITE)),
         rule("proxy", "海外开发服务补充代理", domain=list(BLACKLIST_DEV_DOMAINS)),
         rule("proxy", "海外流媒体与通讯代理", domain=list(BLACKLIST_MEDIA_GEOSITE)),
-        rule("block", "阻断UDP443禁QUIC", port="443", network="udp"),
         rule("direct", "局域网IP直连", ip=["geoip:private"]),
         rule("direct", "组网IP直连", ip=list(LAN_EXTRA_IPS)),
         rule("direct", "局域网域名直连", domain=["geosite:private"]),
         rule("direct", "组网与内网后缀直连", domain=list(LAN_EXTRA_DOMAINS)),
+        # 内网 / 组网直连之后才阻断 UDP 443，避免误拦内网 QUIC。
+        rule("block", "阻断UDP443禁QUIC", port="443", network="udp"),
         rule("proxy", "境外公共DNS IP代理", ip=list(FOREIGN_DNS_IPS)),
         rule("proxy", "境外公共DNS域名代理", domain=list(FOREIGN_DNS_DOMAINS)),
         rule("proxy", "geoip IP代理", ip=[
@@ -529,20 +598,54 @@ def build_blacklist(block: list[str] | None = None) -> list[dict]:
     return rules
 
 
+def build_lite_ai(direct: list[str], proxy: list[str],
+                  block: list[str] | None = None,
+                  ad_allow: list[str] | None = None) -> list[dict]:
+    """第 5 套预设：极简 AI 开发。
+
+    只代理 AI 与海外开发服务，其余全部直连；不引入手动拦截规则
+    （极简预设保持与 custom-block.txt 无关的固定结构）。
+    """
+    rules: list[dict] = []
+    ad_rule = _ad_allow_rule(ad_allow)
+    if ad_rule is not None:
+        rules.append(ad_rule)
+    rules.append(rule("block", "广告与遥测拦截", domain=list(ADS_AND_TELEMETRY_GEOSITE)))
+    rules += [
+        rule("direct", "bittorrent直连", protocol=["bittorrent"]),
+        rule("direct", "局域网域名直连", domain=["geosite:private"]),
+        rule("direct", "组网与内网后缀直连", domain=list(LAN_EXTRA_DOMAINS)),
+        rule("direct", "手动直连", domain=list(direct)),
+        rule("proxy", "手动代理", domain=list(proxy)),
+        rule("proxy", "AI 与海外开发服务代理",
+             domain=list(LITE_AI_PROXY_GEOSITE)),
+        rule("direct", "局域网IP直连", ip=["geoip:private"]),
+        rule("direct", "组网IP直连", ip=list(LAN_EXTRA_IPS)),
+        rule("direct", "其余全部直连", port="0-65535", network="tcp,udp"),
+    ]
+    return rules
+
+
 def build_dns_v2ray(direct: list[str], proxy: list[str],
-                    block: list[str] | None = None) -> dict:
+                    block: list[str] | None = None,
+                    ad_allow: list[str] | None = None) -> dict:
     """生成 Xray DNS（dns_v2ray_normal.json）。
 
-    唯一源头是三个 custom 文件：手动直连/代理域名同步进 DNS
+    唯一源头是四个 custom 文件：手动直连/代理域名同步进 DNS
     分流，改 custom 文件后 DNS 跟着变，不用再手改 DNS 文件。
     block 不用：路由已拦，DNS 里没有拦截规则（广告靠 hosts 里
     的 geosite:category-ads-all → 127.0.0.1）。
 
     服务器顺序（Xray DNS 按顺序先命中先生效）：
+      0 广告防误杀放行（ad_allow 非空时）走国内 DNS，不带 expectIPs
+      0.5 内网 / 组网域名（geosite:private + 组网后缀）走国内 DNS，
+         不带 expectIPs（解析出私有地址，加 geoip:cn 会过滤回落）
       1 手动代理域名走远程 DNS（两条，1.1.1.1 与 dns.google）
       2 境外域名（geolocation-!cn）走远程 DNS
       3 国内域名走国内 DNS（223.5.5.5 / 119.29.29.29，
         原有四分类 + 手动直连条目原样追加）
+      3.5 系统更新分类（win-update / apple-update）独立走国内 DNS，
+         不带 expectIPs、不带 skipFallback，避免海外 CDN 解析异常
       4 默认兜底（两条远程 DoH）
     手动代理规则必须排在国内规则前面：ip.cn 在 geosite:cn 里，
     不先 catch 住就会落到国内规则、用 223.5.5.5 本地解析，
@@ -550,6 +653,13 @@ def build_dns_v2ray(direct: list[str], proxy: list[str],
     ip.cn 解析出的是中国 IP，加了会误判回落。
     """
     servers: list[dict] = []
+    # 0. 广告防误杀放行域名走国内 DNS（不加 expectIPs）。
+    if ad_allow:
+        for addr in DNS_XRAY_DOMESTIC_ADDRS:
+            servers.append({"address": addr, "domains": list(ad_allow)})
+    # 0.5 内网 / 组网域名走本地 DNS，排在远程/final 之前且不加 expectIPs。
+    for addr in DNS_XRAY_DOMESTIC_ADDRS:
+        servers.append({"address": addr, "domains": list(DNS_LOCAL_DOMAINS)})
     # 1. 手动代理域名走远程 DNS（不加 expectIPs：ip.cn 解析出中国 IP，加了会误判回落）。
     if proxy:
         for addr in DNS_XRAY_REMOTE:
@@ -570,6 +680,12 @@ def build_dns_v2ray(direct: list[str], proxy: list[str],
             "domains": ["geosite:geolocation-!cn"],
             "expectIPs": ["geoip:!cn"],
         })
+    # 3.5 系统更新分类独立成条：不带 expectIPs、不带 skipFallback。
+    for addr in DNS_XRAY_DOMESTIC_ADDRS:
+        servers.append({
+            "address": addr,
+            "domains": list(DNS_XRAY_UPDATE_GEOSITE),
+        })
     # 4. 国内常规域名分类走国内 DNS（保留 expectIPs 与 skipFallback）。
     for addr in DNS_XRAY_DOMESTIC_ADDRS:
         servers.append({
@@ -585,16 +701,25 @@ def build_dns_v2ray(direct: list[str], proxy: list[str],
 
 
 def build_dns_singbox(direct: list[str], proxy: list[str],
-                      block: list[str] | None = None) -> dict:
-    """生成 sing-box DNS（dns_singbox_normal.json 与
-    tun_singbox_dns.json，两份内容相同，由同一函数生成）。
+                      block: list[str] | None = None,
+                      ad_allow: list[str] | None = None,
+                      tun: bool = False) -> dict:
+    """生成 sing-box DNS（dns_singbox_normal.json 与 tun_singbox_dns.json）。
 
     规则拆条设计：domain_suffix 与 rule_set 不混写在同一条规则中，
     消除对 sing-box 1.14 特定 rule_set 合并语义的隐式依赖，也避免
     某侧为空时生成空数组字段。
 
-    规则顺序：广告 → 手动代理（domain_suffix / rule_set）→ 手动直连
-    （domain_suffix）→ 国内常规分类与手动直连分类（rule_set）→ final 远程。
+    规则顺序：广告防误杀放行（ad_allow 非空时，走 local，插在广告拦截
+    之前）→ 广告拦截 → 内网/组网（geosite-private + 组网后缀，走 local）
+    → 手动代理（domain_suffix / rule_set，走 remote）→ 手动直连
+    （domain_suffix，走 local）→ 国内常规分类与手动直连分类（rule_set，
+    走 local）→ final 远程。
+
+    TUN 模式（tun=True）额外开启 reverse_mapping: true 与 cache_capacity: 4096：
+    记住 DNS 解析 IP 对应的原始域名，提升 TUN 接管下无 SNI/UDP 流量的分流命中率；
+    注意 sing-box 1.14.0 已废弃 independent_cache，勿再使用。
+    所有连接共用同一份缓存，独立缓存避免不同出站/规则间互相污染。
     """
     proxy_domains = [e[len("domain:"):] for e in proxy
                      if e.startswith("domain:")]
@@ -608,16 +733,35 @@ def build_dns_singbox(direct: list[str], proxy: list[str],
             direct_domains.append(dom)
     direct_rulesets = ["geosite-" + e[len("geosite:"):] for e in direct
                        if e.startswith("geosite:")]
-    rules: list[dict] = [
-        {
-            "rule_set": [
-                "geosite-category-ads-all",
-                "geosite-category-telemetry",
-            ],
-            "action": "predefined",
-            "rcode": "NOERROR",
-        },
-    ]
+    rules: list[dict] = []
+    # 0. 广告防误杀放行：走 local，且必须排在广告拦截规则之前。
+    if ad_allow:
+        allow_domains = [e[len("domain:"):] for e in ad_allow
+                         if e.startswith("domain:")]
+        allow_rulesets = ["geosite-" + e[len("geosite:"):] for e in ad_allow
+                          if e.startswith("geosite:")]
+        if allow_domains:
+            rules.append({"domain_suffix": allow_domains, "server": "local"})
+        if allow_rulesets:
+            rules.append({"rule_set": allow_rulesets, "server": "local"})
+    # 1. 广告拦截。
+    rules.append({
+        "rule_set": [
+            "geosite-category-ads-all",
+            "geosite-category-telemetry",
+        ],
+        "action": "predefined",
+        "rcode": "NOERROR",
+    })
+    # 2. 内网 / 组网域名：走 local，排在远程/final 之前。
+    rules.append({
+        "rule_set": ["geosite-private"],
+        "server": "local",
+    })
+    rules.append({
+        "domain_suffix": [d[len("domain:"):] for d in LAN_EXTRA_DOMAINS],
+        "server": "local",
+    })
     if proxy_domains:
         rules.append({
             "domain_suffix": proxy_domains,
@@ -637,11 +781,15 @@ def build_dns_singbox(direct: list[str], proxy: list[str],
         "rule_set": DNS_SINGBOX_DOMESTIC_RULE_SETS + direct_rulesets,
         "server": "local",
     })
-    return {
+    config = {
         "servers": [dict(s) for s in DNS_SINGBOX_SERVERS],
         "rules": rules,
         "final": "remote",
     }
+    if tun:
+        config["reverse_mapping"] = True
+        config["cache_capacity"] = 4096
+    return config
 
 
 def build_simple_dns() -> dict:
@@ -649,28 +797,45 @@ def build_simple_dns() -> dict:
     return dict(SIMPLE_DNS_PRESET)
 
 
-def verify_dns(dns_v2ray: dict, dns_singbox: dict,
-               direct: list[str], proxy: list[str]) -> None:
-    """DNS 生成自检：任一不符即构建失败。
-
-    - 生成的 DNS JSON 能解析（先序列化再解析一遍）；
-    - Xray：手动代理（domain + geosite）排在国内规则之前且无重叠；
-      手动直连排在 geolocation-!cn 之前且不带 expectIPs；
-    - sing-box：手动代理（domain_suffix / rule_set）排在所有国内本地规则之前；
-      每条规则不混写 domain_suffix 与 rule_set、不含空数组；
-      手动直连全部条目（domain + geosite）均在 local 规则中覆盖。
-    """
-    try:
-        dns_v2ray = json.loads(json.dumps(dns_v2ray, ensure_ascii=False))
-        dns_singbox = json.loads(json.dumps(dns_singbox, ensure_ascii=False))
-    except Exception as exc:  # noqa: BLE001 - 解析失败就是自检失败
-        raise ValueError(f"DNS JSON 无法解析: {exc}") from exc
-
+def _verify_xray_dns(dns_v2ray: dict, direct: list[str], proxy: list[str],
+                     ad_allow: list[str]) -> None:
+    label = "dns_v2ray_normal.json"
     servers = dns_v2ray.get("servers")
     if not isinstance(servers, list) or not servers:
-        raise ValueError("dns_v2ray_normal.json: servers 为空")
+        raise ValueError(f"{label}: servers 为空")
+    hosts = dns_v2ray.get("hosts")
+    if not isinstance(hosts, dict) or not hosts:
+        raise ValueError(f"{label}: hosts 为空")
     proxy_set = set(proxy)
     direct_set = set(direct)
+
+    # 内网 / 组网本地 DNS 规则：必须存在、无 expectIPs、排在远程/final 之前。
+    if "geosite:private" in hosts:
+        raise ValueError(f"{label}: geosite:private 不应再放进 hosts")
+    local_idx = next(
+        (i for i, s in enumerate(servers)
+         if isinstance(s, dict) and "geosite:private" in s.get("domains", [])),
+        None)
+    if local_idx is None:
+        raise ValueError(f"{label}: 内网/组网本地 DNS 规则缺失")
+    local_rule = servers[local_idx]
+    missing_lan = [d for d in LAN_EXTRA_DOMAINS
+                   if d not in local_rule.get("domains", [])]
+    if missing_lan:
+        raise ValueError(f"{label}: 内网/组网本地 DNS 规则缺后缀 {missing_lan}")
+    if "expectIPs" in local_rule or "skipFallback" in local_rule:
+        raise ValueError(f"{label}: 内网/组网本地 DNS 规则不应带 expectIPs/skipFallback")
+    if ad_allow:
+        ad_idx = next(
+            (i for i, s in enumerate(servers)
+             if isinstance(s, dict) and set(ad_allow) <= set(s.get("domains", []))),
+            None)
+        if ad_idx is None:
+            raise ValueError(f"{label}: 广告防误杀放行 DNS 规则缺失")
+        if ad_idx != 0:
+            raise ValueError(f"{label}: 广告防误杀放行 DNS 规则应排在最前")
+        if "expectIPs" in servers[ad_idx] or "skipFallback" in servers[ad_idx]:
+            raise ValueError(f"{label}: 广告防误杀放行 DNS 规则不应带 expectIPs/skipFallback")
 
     proxy_idx = next(
         (i for i, s in enumerate(servers)
@@ -689,47 +854,100 @@ def verify_dns(dns_v2ray: dict, dns_singbox: dict,
          if isinstance(s, dict) and "geosite:cn" in s.get("domains", [])),
         None)
     if proxy and proxy_idx is None:
-        raise ValueError("dns_v2ray_normal.json: 手动代理规则缺失")
+        raise ValueError(f"{label}: 手动代理规则缺失")
     if direct and direct_idx is None:
-        raise ValueError("dns_v2ray_normal.json: 手动直连规则缺失")
+        raise ValueError(f"{label}: 手动直连规则缺失")
     if noncn_idx is None:
-        raise ValueError("dns_v2ray_normal.json: geolocation-!cn 规则缺失")
+        raise ValueError(f"{label}: geolocation-!cn 规则缺失")
     if domestic_idx is None:
-        raise ValueError("dns_v2ray_normal.json: 国内规则缺失")
+        raise ValueError(f"{label}: 国内规则缺失")
+    if local_idx >= noncn_idx:
+        raise ValueError(f"{label}: 内网/组网本地 DNS 规则必须在远程规则之前")
     if proxy_idx is not None and proxy_idx >= domestic_idx:
-        raise ValueError("dns_v2ray_normal.json: 手动代理规则不在国内规则之前")
+        raise ValueError(f"{label}: 手动代理规则不在国内规则之前")
     if direct_idx is not None:
         if proxy_idx is not None and proxy_idx >= direct_idx:
-            raise ValueError("dns_v2ray_normal.json: 手动代理规则不在手动直连规则之前")
+            raise ValueError(f"{label}: 手动代理规则不在手动直连规则之前")
         if direct_idx >= noncn_idx:
-            raise ValueError(
-                "dns_v2ray_normal.json: 手动直连规则必须在 geolocation-!cn 之前")
+            raise ValueError(f"{label}: 手动直连规则必须在 geolocation-!cn 之前")
         for s in servers:
             if isinstance(s, dict) and direct_set <= set(s.get("domains", [])):
                 if "expectIPs" in s:
-                    raise ValueError(
-                        "dns_v2ray_normal.json: 手动直连规则不应带 expectIPs")
+                    raise ValueError(f"{label}: 手动直连规则不应带 expectIPs")
     for s in servers[domestic_idx:]:
         if isinstance(s, dict):
             overlap = proxy_set & set(s.get("domains", []))
             if overlap:
                 raise ValueError(
-                    "dns_v2ray_normal.json: 国内规则含手动代理域名 "
-                    f"{sorted(overlap)}")
+                    f"{label}: 国内规则含手动代理域名 {sorted(overlap)}")
 
-    rules = dns_singbox.get("rules")
+    # 系统更新分类：独立条目、无 expectIPs / skipFallback，且不在国内
+    # 常规 expectIPs 规则里（避免海外 Akamai / Edgecast CDN 解析异常）。
+    update_geosites = set(DNS_XRAY_UPDATE_GEOSITE)
+    update_idx = next(
+        (i for i, s in enumerate(servers)
+         if isinstance(s, dict) and update_geosites <= set(s.get("domains", []))),
+        None)
+    if update_idx is None:
+        raise ValueError(f"{label}: 系统更新分类 DNS 规则缺失")
+    for i, s in enumerate(servers):
+        if not isinstance(s, dict):
+            continue
+        if update_geosites & set(s.get("domains", [])):
+            if "expectIPs" in s or s.get("skipFallback"):
+                raise ValueError(
+                    f"{label}: 系统更新分类不应带 expectIPs/skipFallback（servers[{i}]）")
+    if update_geosites & set(servers[domestic_idx].get("domains", [])):
+        raise ValueError(f"{label}: 系统更新分类不应混在带 expectIPs 的国内常规规则里")
+
+
+def _verify_singbox_dns(label: str, cfg: dict, direct: list[str],
+                        proxy: list[str], ad_allow: list[str],
+                        tun: bool) -> None:
+    if not isinstance(cfg, dict):
+        raise ValueError(f"{label}: DNS 配置不是对象")
+    rules = cfg.get("rules")
     if not isinstance(rules, list) or not rules:
-        raise ValueError("dns_singbox_normal.json: rules 为空")
+        raise ValueError(f"{label}: rules 为空")
     for i, r in enumerate(rules):
         if not isinstance(r, dict):
-            raise ValueError(f"dns_singbox_normal.json: rules[{i}] 不是对象")
+            raise ValueError(f"{label}: rules[{i}] 不是对象")
         if "domain_suffix" in r and "rule_set" in r:
             raise ValueError(
-                f"dns_singbox_normal.json: rules[{i}] 不得混写 domain_suffix 与 rule_set")
+                f"{label}: rules[{i}] 不得混写 domain_suffix 与 rule_set")
         for key in ("domain_suffix", "rule_set"):
             if key in r and not r[key]:
-                raise ValueError(
-                    f"dns_singbox_normal.json: rules[{i}].{key} 不得为空数组")
+                raise ValueError(f"{label}: rules[{i}].{key} 不得为空数组")
+
+    servers = cfg.get("servers")
+    if not isinstance(servers, list) or not servers:
+        raise ValueError(f"{label}: servers 为空")
+    local_srv = next((s for s in servers if isinstance(s, dict)
+                      and s.get("tag") == "local"), None)
+    if local_srv is None:
+        raise ValueError(f"{label}: local DNS 服务器缺失")
+    # local 必须是 IP 形式的国内 DoH：IP 直连无自举死循环。
+    if (local_srv.get("type") != "https"
+            or local_srv.get("server") != "223.5.5.5"
+            or local_srv.get("server_port") != 443
+            or local_srv.get("path") != "/dns-query"
+            or not isinstance(local_srv.get("tls"), dict)
+            or local_srv["tls"].get("enabled") is not True
+            or local_srv["tls"].get("server_name") != "dns.alidns.com"):
+        raise ValueError(f"{label}: local 必须是 223.5.5.5 的国内 DoH（dns.alidns.com）")
+    if "detour" in local_srv:
+        raise ValueError(f"{label}: local 不应设置 detour（IP 直连避免自举）")
+    # 禁止旧版 fakeip server 写法：新式 fakeip 需要显式 type + 地址池。
+    for s in servers:
+        if isinstance(s, dict) and s.get("type") == "fakeip":
+            raise ValueError(f"{label}: 不得使用废弃 fakeip server 写法")
+    if tun:
+        if cfg.get("reverse_mapping") is not True:
+            raise ValueError(f"{label}: TUN DNS 必须开启 reverse_mapping: true")
+        if cfg.get("independent_cache"):
+            raise ValueError(f"{label}: sing-box 1.14 已废弃 independent_cache，请改用 reverse_mapping")
+    elif cfg.get("reverse_mapping"):
+        raise ValueError(f"{label}: 普通 DNS 与 TUN DNS 需保持差异化字段")
 
     proxy_domains_sb = [e[len("domain:"):] for e in proxy if e.startswith("domain:")]
     proxy_rs_sb = ["geosite-" + e[len("geosite:"):] for e in proxy if e.startswith("geosite:")]
@@ -738,41 +956,120 @@ def verify_dns(dns_v2ray: dict, dns_singbox: dict,
 
     local_indices = [i for i, r in enumerate(rules) if r.get("server") == "local"]
     if not local_indices:
-        raise ValueError("dns_singbox_normal.json: 国内本地规则缺失")
-    first_local_idx = local_indices[0]
-
+        raise ValueError(f"{label}: 国内本地规则缺失")
     remote_indices = [i for i, r in enumerate(rules) if r.get("server") == "remote"]
     if proxy and not remote_indices:
-        raise ValueError("dns_singbox_normal.json: 手动代理规则缺失")
+        raise ValueError(f"{label}: 手动代理规则缺失")
+
+    domestic_idx = next(
+        (i for i in local_indices
+         if "geosite-cn" in rules[i].get("rule_set", [])), None)
+    if domestic_idx is None:
+        raise ValueError(f"{label}: 国内本地规则缺 geosite-cn")
     for idx in remote_indices:
-        if idx >= first_local_idx:
-            raise ValueError(
-                "dns_singbox_normal.json: 手动代理规则不在国内本地规则之前")
+        if idx >= domestic_idx:
+            raise ValueError(f"{label}: 手动代理规则不在国内本地规则之前")
+
+    # 广告防误杀放行：走 local 且排在广告拦截（predefined）之前。
+    ads_idx = next(
+        (i for i, r in enumerate(rules)
+         if r.get("action") == "predefined"
+         and "geosite-category-ads-all" in r.get("rule_set", [])), None)
+    if ads_idx is None:
+        raise ValueError(f"{label}: 广告拦截规则缺失")
+    if ad_allow:
+        allow_domains = [e[len("domain:"):] for e in ad_allow if e.startswith("domain:")]
+        allow_rs = ["geosite-" + e[len("geosite:"):] for e in ad_allow if e.startswith("geosite:")]
+        for d in allow_domains:
+            if not any(rules[i].get("server") == "local"
+                       and d in rules[i].get("domain_suffix", [])
+                       for i in range(ads_idx)):
+                raise ValueError(f"{label}: 广告防误杀放行 {d!r} 缺失或不在广告拦截之前")
+        for rs in allow_rs:
+            if not any(rules[i].get("server") == "local"
+                       and rs in rules[i].get("rule_set", [])
+                       for i in range(ads_idx)):
+                raise ValueError(f"{label}: 广告防误杀放行 {rs!r} 缺失或不在广告拦截之前")
+    else:
+        if any("广告" in json.dumps(r, ensure_ascii=False) for r in rules[:ads_idx]):
+            raise ValueError(f"{label}: ad_allow 为空时不应有广告防误杀放行规则")
+
+    # 内网 / 组网本地规则：必须在远程规则与 final 之前。
+    private_idx = next(
+        (i for i, r in enumerate(rules)
+         if r.get("server") == "local" and "geosite-private" in r.get("rule_set", [])),
+        None)
+    if private_idx is None:
+        raise ValueError(f"{label}: 内网 geosite-private 本地规则缺失")
+    lan_suffixes = [d[len("domain:"):] for d in LAN_EXTRA_DOMAINS]
+    lan_idx = next(
+        (i for i, r in enumerate(rules)
+         if r.get("server") == "local"
+         and set(lan_suffixes) <= set(r.get("domain_suffix", []))),
+        None)
+    if lan_idx is None:
+        raise ValueError(f"{label}: 组网后缀本地规则缺失")
+    first_remote = remote_indices[0] if remote_indices else len(rules)
+    if private_idx >= first_remote or lan_idx >= first_remote:
+        raise ValueError(f"{label}: 内网/组网本地规则必须在远程规则之前")
+    if private_idx >= domestic_idx or lan_idx >= domestic_idx:
+        raise ValueError(f"{label}: 内网/组网本地规则必须在国内规则之前")
 
     covered_proxy_d = {d for i in remote_indices for d in rules[i].get("domain_suffix", [])}
     covered_proxy_rs = {rs for i in remote_indices for rs in rules[i].get("rule_set", [])}
     if not set(proxy_domains_sb) <= covered_proxy_d:
-        raise ValueError("dns_singbox_normal.json: 手动代理 domain_suffix 缺失")
+        raise ValueError(f"{label}: 手动代理 domain_suffix 缺失")
     if not set(proxy_rs_sb) <= covered_proxy_rs:
-        raise ValueError("dns_singbox_normal.json: 手动代理 rule_set 缺失")
+        raise ValueError(f"{label}: 手动代理 rule_set 缺失")
 
     covered_local_d = {d for i in local_indices for d in rules[i].get("domain_suffix", [])}
     covered_local_rs = {rs for i in local_indices for rs in rules[i].get("rule_set", [])}
     missing_sb_d = [d for d in direct_domains_sb if d not in covered_local_d]
     if missing_sb_d:
-        raise ValueError(
-            f"dns_singbox_normal.json: 国内本地规则缺手动直连域名 {missing_sb_d}")
+        raise ValueError(f"{label}: 国内本地规则缺手动直连域名 {missing_sb_d}")
     missing_sb_rs = [rs for rs in direct_rs_sb if rs not in covered_local_rs]
     if missing_sb_rs:
-        raise ValueError(
-            f"dns_singbox_normal.json: 国内本地规则缺手动直连分类 {missing_sb_rs}")
-    if "geosite-cn" not in covered_local_rs:
-        raise ValueError("dns_singbox_normal.json: 国内本地规则缺 geosite-cn")
+        raise ValueError(f"{label}: 国内本地规则缺手动直连分类 {missing_sb_rs}")
+
+
+def verify_dns(dns_v2ray: dict, dns_singbox: dict,
+               direct: list[str], proxy: list[str],
+               ad_allow: list[str] | None = None,
+               tun_singbox: dict | None = None) -> None:
+    """DNS 生成自检：任一不符即构建失败。
+
+    - 生成的 DNS JSON 能解析（先序列化再解析一遍）；
+    - Xray：内网/组网本地 DNS 无 expectIPs 且排在远程之前；手动代理排在国内规则
+      之前且无重叠；手动直连排在 geolocation-!cn 之前且不带 expectIPs；
+      系统更新分类独立且不带 expectIPs/skipFallback；
+    - sing-box：local 为 IP 形式国内 DoH；内网/组网 local 规则排在远程/final
+      之前；广告防误杀放行排在广告拦截之前；手动代理排在所有国内本地规则之前；
+      每条规则不混写 domain_suffix 与 rule_set、不含空数组；
+      手动直连全部条目（domain + geosite）均在 local 规则中覆盖；
+      TUN 变体必须带 reverse_mapping: true，且与普通变体字段有差异。
+    """
+    ad_allow = ad_allow or []
+    try:
+        dns_v2ray = json.loads(json.dumps(dns_v2ray, ensure_ascii=False))
+        dns_singbox = json.loads(json.dumps(dns_singbox, ensure_ascii=False))
+        if tun_singbox is not None:
+            tun_singbox = json.loads(json.dumps(tun_singbox, ensure_ascii=False))
+    except Exception as exc:  # noqa: BLE001 - 解析失败就是自检失败
+        raise ValueError(f"DNS JSON 无法解析: {exc}") from exc
+
+    _verify_xray_dns(dns_v2ray, direct, proxy, ad_allow)
+    _verify_singbox_dns("dns_singbox_normal.json", dns_singbox,
+                        direct, proxy, ad_allow, tun=False)
+    if tun_singbox is not None:
+        _verify_singbox_dns("tun_singbox_dns.json", tun_singbox,
+                            direct, proxy, ad_allow, tun=True)
 
 
 def verify(name: str, rules: list[dict], direct: list[str], proxy: list[str],
-           block: list[str] | None = None) -> None:
+           block: list[str] | None = None,
+           ad_allow: list[str] | None = None) -> None:
     block = block or []
+    ad_allow = ad_allow or []
     text = json.dumps(rules, ensure_ascii=False)
     for bad in FORBIDDEN_SUBSTRINGS:
         if bad in text:
@@ -799,10 +1096,28 @@ def verify(name: str, rules: list[dict], direct: list[str], proxy: list[str],
             if not entry.startswith(("domain:", "full:", "geosite:", "regexp:")):
                 raise ValueError(
                     f"{name}[{i}]: domain 条目缺少显式前缀（禁止裸子串匹配）: {entry!r}")
+    # 广告防误杀放行规则与 custom-ad-allow.txt 一致：非空且启用广告拦截时
+    # 有且仅有一条 direct 规则，紧跟「广告与遥测拦截」之前。
+    ad_rules = [r for r in rules if r["remarks"] == "广告防误杀放行"]
+    ads_enabled = any(r["remarks"] == "广告与遥测拦截" for r in rules)
+    if ad_allow and ads_enabled:
+        if len(ad_rules) != 1 or ad_rules[0].get("domain") != ad_allow:
+            raise ValueError(f"{name}: 广告防误杀放行与 custom-ad-allow.txt 不一致")
+        if ad_rules[0].get("outboundTag") != "direct":
+            raise ValueError(f"{name}: 广告防误杀放行的 outboundTag 不是 direct")
+        remarks = [r["remarks"] for r in rules]
+        if remarks.index("广告防误杀放行") + 1 != remarks.index("广告与遥测拦截"):
+            raise ValueError(f"{name}: 广告防误杀放行必须在广告与遥测拦截之前")
+    elif ad_rules:
+        raise ValueError(f"{name}: 广告防误杀放行不应出现（未启用广告拦截或白名单为空）")
     # 手动拦截规则与 custom-block.txt 一致：非空时有且仅有一条、
-    # 内容一致；空文件时三套路由里都不出现这条规则。
+    # 内容一致；空文件时路由里都不出现这条规则。极简 AI 预设不含手动拦截。
     block_rules = [r for r in rules if r["remarks"] == "手动拦截"]
-    if block:
+    supports_block = name != "lite_ai.json"
+    if not supports_block:
+        if block_rules:
+            raise ValueError(f"{name}: 极简AI开发预设不应出现手动拦截规则")
+    elif block:
         if len(block_rules) != 1 or block_rules[0].get("domain") != block:
             raise ValueError(f"{name}: 手动拦截与 custom-block.txt 不一致")
         if block_rules[0].get("outboundTag") != "block":
@@ -820,6 +1135,7 @@ def verify(name: str, rules: list[dict], direct: list[str], proxy: list[str],
     order = [r["remarks"] for r in rules]
     if block:
         order = [o for o in order if o != "手动拦截"]
+    ad_prefix = ["广告防误杀放行"] if ad_allow else []
     if name in ("whitelist.json", "whitelist_noad.json"):
         manual_direct = next(
             r for r in rules if r["remarks"] == "手动直连")
@@ -835,27 +1151,30 @@ def verify(name: str, rules: list[dict], direct: list[str], proxy: list[str],
             "系统更新直连", "游戏下载CDN直连",
             "国内域名直连", ".cn域名直连", "Apple/Google中国节点直连",
             "阻断境外UDP443禁QUIC", "境外域名代理",
-            "局域网IP直连", "组网IP直连", "中国公共DNS IP直连",
+            "局域网IP直连", "组网IP直连",
+            "中国公共DNS IP直连",
             "国内IP直连（IPOnDemand：走到 IP 规则时才解析）",
             "其余全部代理",
         ]
         if name == "whitelist.json":
-            expected = ["广告与遥测拦截"] + expected
+            expected = ad_prefix + ["广告与遥测拦截"] + expected
         if order != expected:
             raise ValueError(f"{name}: 规则顺序不对: {order}")
     elif name == "global.json":
-        expected = [
-            "广告与遥测拦截", "局域网域名直连", "组网与内网后缀直连",
+        expected = ad_prefix + [
+            "广告与遥测拦截", "bittorrent直连",
+            "局域网域名直连", "组网与内网后缀直连",
             "局域网IP直连", "组网IP直连", "其余全部代理",
         ]
         if order != expected:
             raise ValueError(f"global.json: 规则顺序不对: {order}")
     elif name == "blacklist.json":
-        expected = [
-            "bittorrent直连", "广告与遥测拦截", "api.ip.sb代理", "代理Google",
+        expected = ["bittorrent直连"] + ad_prefix + [
+            "广告与遥测拦截", "api.ip.sb代理", "代理Google",
             "AI服务代理", "海外开发服务代理", "海外开发服务补充代理",
-            "海外流媒体与通讯代理", "阻断UDP443禁QUIC",
+            "海外流媒体与通讯代理",
             "局域网IP直连", "组网IP直连", "局域网域名直连", "组网与内网后缀直连",
+            "阻断UDP443禁QUIC",
             "境外公共DNS IP代理", "境外公共DNS域名代理", "geoip IP代理",
             "被墙域名代理", "其余全部直连",
         ]
@@ -869,6 +1188,32 @@ def verify(name: str, rules: list[dict], direct: list[str], proxy: list[str],
             r for r in rules if r["remarks"] == "境外公共DNS域名代理")
         if dns_domain.get("domain") != FOREIGN_DNS_DOMAINS:
             raise ValueError("blacklist.json: 境外公共DNS域名与官方 sample 不一致")
+    elif name == "lite_ai.json":
+        manual_direct = next(r for r in rules if r["remarks"] == "手动直连")
+        manual_proxy = next(r for r in rules if r["remarks"] == "手动代理")
+        if manual_direct["domain"] != direct:
+            raise ValueError("lite_ai.json: 手动直连与 custom-direct.txt 不一致")
+        if manual_proxy["domain"] != proxy:
+            raise ValueError("lite_ai.json: 手动代理与 custom-proxy.txt 不一致")
+        expected = ad_prefix + [
+            "广告与遥测拦截", "bittorrent直连",
+            "局域网域名直连", "组网与内网后缀直连",
+            "手动直连", "手动代理",
+            "AI 与海外开发服务代理",
+            "局域网IP直连", "组网IP直连", "其余全部直连",
+        ]
+        if order != expected:
+            raise ValueError(f"lite_ai.json: 规则顺序不对: {order}")
+        ai_rule = next(r for r in rules if r["remarks"] == "AI 与海外开发服务代理")
+        if ai_rule.get("domain") != LITE_AI_PROXY_GEOSITE:
+            raise ValueError("lite_ai.json: AI 与海外开发服务代理域名列表不对")
+        if ai_rule.get("outboundTag") != "proxy":
+            raise ValueError("lite_ai.json: AI 与海外开发服务代理的 outboundTag 不是 proxy")
+        final_rule = next(r for r in rules if r["remarks"] == "其余全部直连")
+        if (final_rule.get("outboundTag") != "direct"
+                or final_rule.get("port") != "0-65535"
+                or final_rule.get("network") != "tcp,udp"):
+            raise ValueError("lite_ai.json: 其余全部直连规则字段不对")
 
 
 def content_hash(data) -> str:
@@ -998,6 +1343,22 @@ def dump(data) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
+def check_custom_conflicts(direct: list[str], proxy: list[str],
+                           block: list[str],
+                           ad_allow: list[str] | None = None) -> None:
+    """直接 / 代理 / 拦截 / 广告放行之间的互斥检查（fail-closed）。"""
+    for a, b, label in ((direct, proxy, "手动直连与手动代理"),
+                        (direct, block, "手动直连与手动拦截"),
+                        (proxy, block, "手动代理与手动拦截")):
+        overlap = set(a) & set(b)
+        if overlap:
+            raise ValueError(f"{label}冲突: {sorted(overlap)}")
+    # 广告防误杀放行与手动拦截互斥（同一域名既放行又拦截，fail-closed）。
+    overlap = set(ad_allow or []) & set(block)
+    if overlap:
+        raise ValueError(f"广告防误杀放行与手动拦截冲突: {sorted(overlap)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="从 custom-*.txt 生成 v2rayN 路由与 DNS JSON")
@@ -1016,30 +1377,36 @@ def main(argv: list[str] | None = None) -> int:
     p_direct = RULES_DIR / "personal-direct.txt" if args.include_personal else None
     p_proxy = RULES_DIR / "personal-proxy.txt" if args.include_personal else None
     p_block = RULES_DIR / "personal-block.txt" if args.include_personal else None
+    p_ad_allow = (RULES_DIR / "personal-ad-allow.txt"
+                  if args.include_personal else None)
 
     direct = load_layered_custom(ROOT / "custom-direct.txt", p_direct)
     proxy = load_layered_custom(ROOT / "custom-proxy.txt", p_proxy)
     block = load_layered_custom(ROOT / "custom-block.txt", p_block, allow_empty=True)
-    # 直接 / 代理 / 拦截三者之间有重叠条目是矛盾，构建失败（fail-closed）。
-    for a, b, label in ((direct, proxy, "手动直连与手动代理"),
-                        (direct, block, "手动直连与手动拦截"),
-                        (proxy, block, "手动代理与手动拦截")):
-        overlap = set(a) & set(b)
-        if overlap:
-            raise ValueError(f"{label}冲突: {sorted(overlap)}")
+    ad_allow = load_layered_custom(ROOT / "custom-ad-allow.txt", p_ad_allow,
+                                   allow_empty=True)
+    # 直接 / 代理 / 拦截 / 广告放行之间有重叠条目是矛盾，构建失败（fail-closed）。
+    check_custom_conflicts(direct, proxy, block, ad_allow)
 
     outputs = {
-        "whitelist.json": build_whitelist(direct, proxy, block, include_ads=True),
-        "whitelist_noad.json": build_whitelist(direct, proxy, block, include_ads=False),
-        "global.json": build_global(block),
-        "blacklist.json": build_blacklist(block),
+        "whitelist.json": build_whitelist(direct, proxy, block,
+                                          include_ads=True, ad_allow=ad_allow),
+        "whitelist_noad.json": build_whitelist(direct, proxy, block,
+                                               include_ads=False),
+        "global.json": build_global(block, ad_allow=ad_allow),
+        "blacklist.json": build_blacklist(block, ad_allow=ad_allow),
+        "lite_ai.json": build_lite_ai(direct, proxy, block, ad_allow=ad_allow),
     }
     for name, rules in outputs.items():
-        verify(name, rules, direct, proxy, block)
-    dns_v2ray = build_dns_v2ray(direct, proxy, block)
-    dns_singbox = build_dns_singbox(direct, proxy, block)
+        verify(name, rules, direct, proxy, block, ad_allow=ad_allow)
+    dns_v2ray = build_dns_v2ray(direct, proxy, block, ad_allow=ad_allow)
+    dns_singbox = build_dns_singbox(direct, proxy, block,
+                                    ad_allow=ad_allow, tun=False)
+    tun_singbox = build_dns_singbox(direct, proxy, block,
+                                    ad_allow=ad_allow, tun=True)
     simple_dns = build_simple_dns()
-    verify_dns(dns_v2ray, dns_singbox, direct, proxy)
+    verify_dns(dns_v2ray, dns_singbox, direct, proxy,
+               ad_allow=ad_allow, tun_singbox=tun_singbox)
     # 先定版本号、再写文件：定版本要拿生成内容和磁盘上已提交的
     # 路由文件比对，写完再比就没了（磁盘已被新内容覆盖）。
     items = build_template_items()
@@ -1053,7 +1420,7 @@ def main(argv: list[str] | None = None) -> int:
     generated["template.json"] = dump(template)
     generated["dns_v2ray_normal.json"] = dump(dns_v2ray)
     generated["dns_singbox_normal.json"] = dump(dns_singbox)
-    generated["tun_singbox_dns.json"] = dump(dns_singbox)
+    generated["tun_singbox_dns.json"] = dump(tun_singbox)
     generated["simple_dns.json"] = dump(simple_dns)
 
     if args.check:
@@ -1077,7 +1444,8 @@ def main(argv: list[str] | None = None) -> int:
     for name, rules in outputs.items():
         (V2RAYN / name).write_text(generated[name], encoding="utf-8")
         print(f"{name}: {len(rules)} 条规则，手动直连 {len(direct)} 条，"
-              f"手动代理 {len(proxy)} 条，手动拦截 {len(block)} 条")
+              f"手动代理 {len(proxy)} 条，手动拦截 {len(block)} 条，"
+              f"广告防误杀放行 {len(ad_allow)} 条")
     (V2RAYN / "template.json").write_text(generated["template.json"], encoding="utf-8")
     print(f"template.json: 版本 {version}，{len(template['routingItems'])} 个路由项")
     for dns_name in ("dns_v2ray_normal.json", "dns_singbox_normal.json",

@@ -11,6 +11,14 @@
   {
     "outboundTag": "direct",
     "enabled": true,
+    "remarks": "bittorrent直连",
+    "protocol": [
+      "bittorrent"
+    ]
+  },
+  {
+    "outboundTag": "direct",
+    "enabled": true,
     "remarks": "局域网域名直连",
     "domain": [
       "geosite:private"

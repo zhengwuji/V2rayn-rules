@@ -20,6 +20,7 @@ ROUTING_FILES = (
     "whitelist_noad.json",
     "global.json",
     "blacklist.json",
+    "lite_ai.json",
 )
 
 
@@ -47,7 +48,7 @@ def load_versions(repo: Path) -> dict[str, str]:
 def load_template_strategies(repo: Path) -> dict[str, tuple[str, str]]:
     """从 v2rayN/template.json 读各预设的 (domainStrategy, finalOutboundTag)。
 
-    三套路由的策略与兜底以 template.json 为唯一源头，不在脚本里手写第二份；
+    全部路由预设的策略与兜底以 template.json 为唯一源头，不在脚本里手写第二份；
     读不到或缺少任一 ROUTING_FILES 即失败（fail-closed）。
     """
     template = load_json(repo / "v2rayN" / "template.json")

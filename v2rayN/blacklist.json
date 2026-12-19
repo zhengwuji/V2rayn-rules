@@ -72,13 +72,6 @@
     ]
   },
   {
-    "outboundTag": "block",
-    "enabled": true,
-    "remarks": "阻断UDP443禁QUIC",
-    "port": "443",
-    "network": "udp"
-  },
-  {
     "outboundTag": "direct",
     "enabled": true,
     "remarks": "局域网IP直连",
@@ -116,6 +109,13 @@
       "domain:internal",
       "domain:intranet"
     ]
+  },
+  {
+    "outboundTag": "block",
+    "enabled": true,
+    "remarks": "阻断UDP443禁QUIC",
+    "port": "443",
+    "network": "udp"
   },
   {
     "outboundTag": "proxy",

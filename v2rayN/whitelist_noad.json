@@ -103,7 +103,17 @@
       "domain:cm.steampowered.com",
       "domain:steamchina.com",
       "domain:epicgames-download1-1251447533.file.myqcloud.com",
-      "domain:cdn1-epicgames-1251447533.file.myqcloud.com"
+      "domain:cdn1-epicgames-1251447533.file.myqcloud.com",
+      "domain:blzddist1-a.akamaihd.net",
+      "domain:blzddist2-a.akamaihd.net",
+      "domain:blizzard.vo.llnwd.net",
+      "domain:level3.blizzard.com",
+      "domain:origin-a.akamaihd.net",
+      "domain:eaassets-a.akamaihd.net",
+      "domain:lol.dyn.riotcdn.net",
+      "domain:lol.secure.dyn.riotcdn.net",
+      "domain:valorant.dyn.riotcdn.net",
+      "domain:valorant.secure.dyn.riotcdn.net"
     ]
   },
   {
@@ -136,7 +146,11 @@
     "enabled": true,
     "remarks": "阻断境外UDP443禁QUIC",
     "port": "443",
-    "network": "udp"
+    "network": "udp",
+    "domain": [
+      "geosite:google",
+      "geosite:geolocation-!cn"
+    ]
   },
   {
     "outboundTag": "proxy",

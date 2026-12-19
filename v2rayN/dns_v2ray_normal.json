@@ -14,6 +14,32 @@
   },
   "servers": [
     {
+      "address": "223.5.5.5",
+      "domains": [
+        "geosite:private",
+        "domain:ts.net",
+        "domain:local",
+        "domain:lan",
+        "domain:home.arpa",
+        "domain:localdomain",
+        "domain:internal",
+        "domain:intranet"
+      ]
+    },
+    {
+      "address": "119.29.29.29",
+      "domains": [
+        "geosite:private",
+        "domain:ts.net",
+        "domain:local",
+        "domain:lan",
+        "domain:home.arpa",
+        "domain:localdomain",
+        "domain:internal",
+        "domain:intranet"
+      ]
+    },
+    {
       "address": "https://1.1.1.1/dns-query",
       "domains": [
         "domain:ip.cn",
@@ -63,7 +89,17 @@
         "domain:cm.steampowered.com",
         "domain:steamchina.com",
         "domain:epicgames-download1-1251447533.file.myqcloud.com",
-        "domain:cdn1-epicgames-1251447533.file.myqcloud.com"
+        "domain:cdn1-epicgames-1251447533.file.myqcloud.com",
+        "domain:blzddist1-a.akamaihd.net",
+        "domain:blzddist2-a.akamaihd.net",
+        "domain:blizzard.vo.llnwd.net",
+        "domain:level3.blizzard.com",
+        "domain:origin-a.akamaihd.net",
+        "domain:eaassets-a.akamaihd.net",
+        "domain:lol.dyn.riotcdn.net",
+        "domain:lol.secure.dyn.riotcdn.net",
+        "domain:valorant.dyn.riotcdn.net",
+        "domain:valorant.secure.dyn.riotcdn.net"
       ]
     },
     {
@@ -100,7 +136,17 @@
         "domain:cm.steampowered.com",
         "domain:steamchina.com",
         "domain:epicgames-download1-1251447533.file.myqcloud.com",
-        "domain:cdn1-epicgames-1251447533.file.myqcloud.com"
+        "domain:cdn1-epicgames-1251447533.file.myqcloud.com",
+        "domain:blzddist1-a.akamaihd.net",
+        "domain:blzddist2-a.akamaihd.net",
+        "domain:blizzard.vo.llnwd.net",
+        "domain:level3.blizzard.com",
+        "domain:origin-a.akamaihd.net",
+        "domain:eaassets-a.akamaihd.net",
+        "domain:lol.dyn.riotcdn.net",
+        "domain:lol.secure.dyn.riotcdn.net",
+        "domain:valorant.dyn.riotcdn.net",
+        "domain:valorant.secure.dyn.riotcdn.net"
       ]
     },
     {
@@ -124,12 +170,24 @@
     {
       "address": "223.5.5.5",
       "domains": [
+        "geosite:win-update",
+        "geosite:apple-update"
+      ]
+    },
+    {
+      "address": "119.29.29.29",
+      "domains": [
+        "geosite:win-update",
+        "geosite:apple-update"
+      ]
+    },
+    {
+      "address": "223.5.5.5",
+      "domains": [
         "geosite:cn",
         "geosite:tld-cn",
         "geosite:apple-cn",
-        "geosite:google-cn",
-        "geosite:win-update",
-        "geosite:apple-update"
+        "geosite:google-cn"
       ],
       "expectIPs": [
         "geoip:cn"
@@ -142,9 +200,7 @@
         "geosite:cn",
         "geosite:tld-cn",
         "geosite:apple-cn",
-        "geosite:google-cn",
-        "geosite:win-update",
-        "geosite:apple-update"
+        "geosite:google-cn"
       ],
       "expectIPs": [
         "geoip:cn"
